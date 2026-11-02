@@ -52,7 +52,7 @@ export default function SideNav({children}) {
           <ul className="menu w-full grow">
             {/* List item */}
             <li>
-              <button
+              <Link href="/home"
                 className="is-drawer-close:tooltip is-drawer-close:tooltip-right"
                 data-tip="Homepage"
               >
@@ -70,8 +70,8 @@ export default function SideNav({children}) {
                   <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>
                   <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                 </svg>
-                <span className="is-drawer-close:hidden">Homepage</span>
-              </button>
+                <span className="is-drawer-close:hidden">Home</span>
+              </Link>
             </li>
 
             <li>
@@ -96,7 +96,8 @@ export default function SideNav({children}) {
                 </Link>
             </li>
             <li>
-              <button
+              <Link
+                href="/balance"
                 className="is-drawer-close:tooltip is-drawer-close:tooltip-right"
                 data-tip="Homepage"
               >
@@ -115,10 +116,11 @@ export default function SideNav({children}) {
                   <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                 </svg>
                 <span className="is-drawer-close:hidden">Balance</span>
-              </button>
+              </Link>
             </li>
             <li>
-              <button
+              <Link
+                href="/study"
                 className="is-drawer-close:tooltip is-drawer-close:tooltip-right"
                 data-tip="Homepage"
               >
@@ -137,10 +139,11 @@ export default function SideNav({children}) {
                   <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                 </svg>
                 <span className="is-drawer-close:hidden">Work</span>
-              </button>
+              </Link>
             </li>
             <li>
-              <button
+              <Link
+                href="/study"
                 className="is-drawer-close:tooltip is-drawer-close:tooltip-right"
                 data-tip="Homepage"
               >
@@ -159,7 +162,7 @@ export default function SideNav({children}) {
                   <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                 </svg>
                 <span className="is-drawer-close:hidden">Study</span>
-              </button>
+              </Link>
             </li>
 
             {/* List item */}

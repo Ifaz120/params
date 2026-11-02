@@ -1,11 +1,9 @@
 import React from 'react';
 
-const page = () => {
+export default function TasksPage(){
     return (
         <div>
             <h2>This is task page</h2>
         </div>
     );
 };
-
-export default page;
