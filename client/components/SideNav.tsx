@@ -120,7 +120,7 @@ export default function SideNav({children}) {
             </li>
             <li>
               <Link
-                href="/study"
+                href="/work"
                 className="is-drawer-close:tooltip is-drawer-close:tooltip-right"
                 data-tip="Homepage"
               >
@@ -167,7 +167,8 @@ export default function SideNav({children}) {
 
             {/* List item */}
             <li>
-              <button
+              <Link
+                href="/calendar"
                 className="is-drawer-close:tooltip is-drawer-close:tooltip-right"
                 data-tip="Settings"
               >
@@ -188,7 +189,7 @@ export default function SideNav({children}) {
                   <circle cx="7" cy="7" r="3"></circle>
                 </svg>
                 <span className="is-drawer-close:hidden">Calender</span>
-              </button>
+              </Link>
             </li>
           </ul>
         </div>
