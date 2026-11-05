@@ -91,8 +91,8 @@ const getBalanceSummary = async (req, res) => {
 const deleteTransaction = async(req,res)=>{
     try{
         const transaction = await Transaction.findOneAndDelete({
-            _id:req.params.id;
-            userId:req.user.id;
+            _id:req.params.id,
+            userId:req.user.id,
         });
 
         if(!transaction){
@@ -101,8 +101,23 @@ const deleteTransaction = async(req,res)=>{
         message: "Transaction not found",
             })
         }
+
+        res.status(200).json({
+          success: true,
+      message: "Transaction deleted successfully",
+        });
     }
     catch(error){
-
+      res.status(500).json({
+      success: false,
+      message: error.message,
+    });
     }
+}
+
+module.exports ={
+  createTransaction,
+  getTransactions,
+  getBalanceSummary,
+  deleteTransaction,
 }
