@@ -1,13 +1,31 @@
-require("dotenv").config();
-
 const express = require('express');
+require("dotenv").config();
+const cookieParser = require("cookie-parser");
+const cors = require("cors");
+
+const authRoutes = require("./routes/authRoutes");
+const transactionRoutes = require("./routes/transactionRoutes");
+const protect = require("./middleware/authMiddleware");
+
 const connectDB= require("./config/db");
 
 const app = express();
 const PORT = process.env.PORT|| 5000;
 
+app.use(cors({
+    origin: "http://localhost:3000",
+    credentials: true,
+  }));
+
 //Middleware check
 app.use(express.json());
+app.use(cookieParser());
+
+//public auth routes
+app.use("/api/auth", authRoutes);
+
+//private  protected transaction routesss
+app.use("/api/transactions", protect, transactionRoutes);
 
 
 app.get('/api/health', (req, res) => {
@@ -26,5 +44,8 @@ const startServer = async()=>{
 });
 };
 
-startServer();
+startServer().catch((error) => {
+  console.error("Server startup failed:", error);
+  process.exit(1);
+});
 
