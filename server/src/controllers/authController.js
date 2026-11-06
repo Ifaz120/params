@@ -261,36 +261,32 @@ const logout= async(req,res)=>{
 };
 
 //get currently authenticated user
-const getMe=async(req,res)=>{
-  try{
-    const user = await User.findById(req.user.id);
+const getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select(
+      "name email picture"
+    );
 
-    if(!user){
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: "User not found.",
       });
     }
+
     return res.status(200).json({
       success: true,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        picture: user.picture,
-      },
+      user,
     });
-
-  }
-  catch(error){
-    console.error("Get user error:", error.message);
+  } catch (error) {
+    console.error("Get current user error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to retrieve user information.",
+      message: "Failed to retrieve user information.",
     });
   }
-}
+};
 
 module.exports ={
   googleLogin,

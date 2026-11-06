@@ -2,14 +2,16 @@ const express = require('express');
 require("dotenv").config();
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
+const morgan = require("morgan");
+
 
 const authRoutes = require("./routes/authRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
 const protect = require("./middleware/authMiddleware");
-
 const connectDB= require("./config/db");
 
 const app = express();
+app.use(morgan("dev"));
 const PORT = process.env.PORT|| 5000;
 
 app.use(cors({

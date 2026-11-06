@@ -1,40 +1,62 @@
+
+const mongoose = require("mongoose");
 const Transaction = require("../models/Transaction");
 
-//creating transaction
-
+// Create transaction
 const createTransaction = async (req, res) => {
   try {
     const { type, amount, category, description, date } = req.body;
 
-    //create er case e Transaction.create korbo , ar update er case e Transaction.find korbo
+    if (!["income", "expense"].includes(type)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction type.",
+      });
+    }
+
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid amount.",
+      });
+    }
+
+    if (!category || !category.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Category is required.",
+      });
+    }
+
     const transaction = await Transaction.create({
       userId: req.user.id,
       type,
-      amount,
+      amount: Number(amount),
       category,
       description,
-      date,
+      date: date || Date.now(),
     });
 
     res.status(201).json({
       success: true,
-      message: "Transaction created successfully",
+      message: "Transaction created successfully.",
       data: transaction,
     });
   } catch (error) {
+    console.error("Create transaction error:", error);
+
     res.status(500).json({
       success: false,
-      message: "Server Error",
+      message: "Server error while creating transaction.",
     });
   }
 };
 
-//get all transaction
-
+// Get all transactions belonging to the logged-in user
 const getTransactions = async (req, res) => {
   try {
     const transactions = await Transaction.find({
-      userID: req.user.id,
+      userId: req.user.id,
     }).sort({ date: -1 });
 
     res.status(200).json({
@@ -43,21 +65,22 @@ const getTransactions = async (req, res) => {
       data: transactions,
     });
   } catch (error) {
+    console.error("Get transactions error:", error);
+
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Server error while fetching transactions.",
     });
   }
 };
 
-//get balance sum
-
+// Get balance summary
 const getBalanceSummary = async (req, res) => {
   try {
     const summary = await Transaction.aggregate([
       {
         $match: {
-          userId: new (require("mongoose").Types.ObjectId)(req.user.id),
+          userId: new mongoose.Types.ObjectId(req.user.id),
         },
       },
       {
@@ -67,8 +90,12 @@ const getBalanceSummary = async (req, res) => {
         },
       },
     ]);
-    const income = summary.find((item) => item._id === "income"?.total || 0);
-    const expense = summary.find((item) => item._id === "expense"?.total || 0);
+
+    const income =
+      summary.find((item) => item._id === "income")?.total || 0;
+
+    const expense =
+      summary.find((item) => item._id === "expense")?.total || 0;
 
     res.status(200).json({
       success: true,
@@ -79,45 +106,47 @@ const getBalanceSummary = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error("Balance summary error:", error);
+
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Server error while calculating balance.",
     });
   }
 };
 
-//transaction delete korar func
-
-const deleteTransaction = async(req,res)=>{
-    try{
-        const transaction = await Transaction.findOneAndDelete({
-            _id:req.params.id,
-            userId:req.user.id,
-        });
-
-        if(!transaction){
-            return res.status(404).json({
-                success: false,
-        message: "Transaction not found",
-            })
-        }
-
-        res.status(200).json({
-          success: true,
-      message: "Transaction deleted successfully",
-        });
-    }
-    catch(error){
-      res.status(500).json({
-      success: false,
-      message: error.message,
+// Delete transaction
+const deleteTransaction = async (req, res) => {
+  try {
+    const transaction = await Transaction.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.id,
     });
-    }
-}
 
-module.exports ={
+    if (!transaction) {
+      return res.status(404).json({
+        success: false,
+        message: "Transaction not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Transaction deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Delete transaction error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Server error while deleting transaction.",
+    });
+  }
+};
+
+module.exports = {
   createTransaction,
   getTransactions,
   getBalanceSummary,
   deleteTransaction,
-}
+};
