@@ -1,6 +1,6 @@
 
 "use client";
-
+import { useAuth } from "@/app/context/AuthContext";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,6 +28,7 @@ type LoginResponse = {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,7 +59,9 @@ export default function LoginPage() {
         }
       );
 
+      await refreshUser();
       console.log("Logged in user:", response.user);
+
 
       router.replace("/home");
       router.refresh();

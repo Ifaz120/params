@@ -5,9 +5,11 @@ import { apiRequest } from "@/lib/api";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, Wallet, Sparkles, Check } from "lucide-react";
+import { useAuth } from "@/app/context/AuthContext";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +49,7 @@ export default function RegisterPage() {
       });
 
       console.log("Registered user:", response.user);
-
+      await refreshUser();
       router.replace("/home");
       router.refresh();
     } catch (err) {
