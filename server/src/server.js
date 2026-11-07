@@ -9,6 +9,7 @@ const authRoutes = require("./routes/authRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
 const protect = require("./middleware/authMiddleware");
 const connectDB= require("./config/db");
+const workRoutes = require("./routes/workRoutes");
 
 const app = express();
 app.use(morgan("dev"));
@@ -28,6 +29,7 @@ app.use("/api/auth", authRoutes);
 
 //private  protected transaction routesss
 app.use("/api/transactions", protect, transactionRoutes);
+app.use("/api/work-shifts", protect, workRoutes);
 
 
 app.get('/api/health', (req, res) => {
