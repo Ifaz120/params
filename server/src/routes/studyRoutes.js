@@ -13,6 +13,7 @@ const {
   getRoutineOverride,
   saveRoutineOverride,
   deleteRoutineOverride,
+  getEffectiveSchedule,
 } = require("../controllers/studyController");
 
 const router = express.Router();
@@ -51,6 +52,11 @@ router.put(
 router.delete(
   "/routines/:type/overrides/:date",
   deleteRoutineOverride
+);
+
+router.get(
+  "/routines/:type/schedule/:date",
+  getEffectiveSchedule
 );
 
 module.exports = router;

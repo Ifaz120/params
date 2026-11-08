@@ -621,6 +621,75 @@ const deleteRoutineOverride = async (req, res) => {
   }
 };
 
+const getEffectiveSchedule = async (req, res) => {
+  try {
+    const { type, date } = req.params;
+    const userId = req.user.id;
+
+    if (!validRoutineType(type)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid routine type.",
+      });
+    }
+
+    if (!validDateKey(date)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date. Use YYYY-MM-DD.",
+      });
+    }
+
+    // 1. Check for a date-specific override
+    const override = await RoutineOverride.findOne({
+      userId,
+      routineType: type,
+      date,
+    }).populate("entries.courseId", "name code");
+
+    if (override) {
+      return res.status(200).json({
+        success: true,
+        source: "override",
+        date,
+        entries: override.entries,
+      });
+    }
+
+    // 2. Calculate weekday using UTC to avoid timezone issues
+    const [year, month, day] = date.split("-").map(Number);
+    const dayOfWeek = new Date(
+      Date.UTC(year, month - 1, day)
+    ).getUTCDay();
+
+    // 3. Get the weekly routine
+    const routine = await Routine.findOne({
+      userId,
+      type,
+    }).populate("entries.courseId", "name code");
+
+    const entries = routine
+      ? routine.entries.filter(
+          (entry) => entry.dayOfWeek === dayOfWeek
+        )
+      : [];
+
+    return res.status(200).json({
+      success: true,
+      source: "weekly",
+      date,
+      entries,
+    });
+  } catch (error) {
+    console.error("Get effective schedule error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve schedule.",
+    });
+  }
+};
+
 module.exports = {
   createCourse,
   getCourses,
@@ -633,4 +702,5 @@ module.exports = {
   getRoutineOverride,
   saveRoutineOverride,
   deleteRoutineOverride,
+  getEffectiveSchedule,
 };

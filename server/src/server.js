@@ -11,6 +11,7 @@ const protect = require("./middleware/authMiddleware");
 const connectDB= require("./config/db");
 const workRoutes = require("./routes/workRoutes");
 const studyRoutes = require("./routes/studyRoutes");
+const assignmentRoutes = require("./routes/assignmentRoutes");
 
 const app = express();
 app.use(morgan("dev"));
@@ -32,6 +33,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/transactions", protect, transactionRoutes);
 app.use("/api/work-shifts", protect, workRoutes);
 app.use("/api/study", protect, studyRoutes);
+app.use("/api/assignments", protect, assignmentRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
