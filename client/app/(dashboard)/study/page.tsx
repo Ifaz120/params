@@ -401,7 +401,7 @@ export default function StudyPage() {
         });
         showNotice("Assignment updated.");
       } else {
-        await apiRequest("/assignments", {
+        await apiRequest("/assignments?category=academic", {
           method: "POST",
           body: JSON.stringify(payload),
         });
