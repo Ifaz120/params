@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const assignmentSchema = new mongoose.Schema(
@@ -16,6 +17,11 @@ const assignmentSchema = new mongoose.Schema(
       type: String,
       default: "",
       trim: true,
+    },
+    category: {
+      type: String,
+      enum: ["academic", "personal", "project", "other"],
+      default: "academic",
     },
     courseId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -43,6 +49,7 @@ const assignmentSchema = new mongoose.Schema(
 
 assignmentSchema.index({ userId: 1, dueDate: 1 });
 assignmentSchema.index({ userId: 1, status: 1 });
+assignmentSchema.index({ userId: 1, category: 1 });
 
 const Assignment = mongoose.model("Assignment", assignmentSchema);
 

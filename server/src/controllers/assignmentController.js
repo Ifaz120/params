@@ -1,11 +1,16 @@
+
 const mongoose = require("mongoose");
 const Assignment = require("../models/Assignment");
 const Course = require("../models/Course");
 
+const validCategories = ["academic", "personal", "project", "other"];
+const validPriorities = ["low", "medium", "high"];
+const validStatuses = ["pending", "completed"];
+
 const validDateKey = (date) => {
   if (!date) return true;
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return false;
   }
 
@@ -34,21 +39,29 @@ const validateCourse = async (courseId, userId) => {
   return Boolean(course);
 };
 
-// Create an assignment
+// Create an assignment or task
 const createAssignment = async (req, res) => {
   try {
     const {
       title,
       description,
+      category,
       courseId,
       dueDate,
       priority,
     } = req.body;
 
-    if (!title || !title.trim()) {
+    if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Assignment title is required.",
+        message: "Task title is required.",
+      });
+    }
+
+    if (category && !validCategories.includes(category)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid task category.",
       });
     }
 
@@ -59,20 +72,14 @@ const createAssignment = async (req, res) => {
       });
     }
 
-    if (
-      priority &&
-      !["low", "medium", "high"].includes(priority)
-    ) {
+    if (priority && !validPriorities.includes(priority)) {
       return res.status(400).json({
         success: false,
         message: "Invalid priority.",
       });
     }
 
-    const courseIsValid = await validateCourse(
-      courseId,
-      req.user.id
-    );
+    const courseIsValid = await validateCourse(courseId, req.user.id);
 
     if (!courseIsValid) {
       return res.status(400).json({
@@ -84,7 +91,8 @@ const createAssignment = async (req, res) => {
     const assignment = await Assignment.create({
       userId: req.user.id,
       title: title.trim(),
-      description,
+      description: description || "",
+      category: category || "academic",
       courseId: courseId || null,
       dueDate: dueDate || "",
       priority: priority || "medium",
@@ -92,30 +100,30 @@ const createAssignment = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: "Assignment created successfully.",
+      message: "Task created successfully.",
       assignment,
     });
   } catch (error) {
-    console.error("Create assignment error:", error);
+    console.error("Create task error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to create assignment.",
+      message: "Failed to create task.",
     });
   }
 };
 
-// Get all assignments, with optional filters
+// Get assignments and tasks, with optional filters
 const getAssignments = async (req, res) => {
   try {
-    const { status, priority, courseId } = req.query;
+    const { status, priority, courseId, category } = req.query;
 
     const filter = {
       userId: req.user.id,
     };
 
     if (status) {
-      if (!["pending", "completed"].includes(status)) {
+      if (!validStatuses.includes(status)) {
         return res.status(400).json({
           success: false,
           message: "Invalid status filter.",
@@ -126,7 +134,7 @@ const getAssignments = async (req, res) => {
     }
 
     if (priority) {
-      if (!["low", "medium", "high"].includes(priority)) {
+      if (!validPriorities.includes(priority)) {
         return res.status(400).json({
           success: false,
           message: "Invalid priority filter.",
@@ -134,6 +142,17 @@ const getAssignments = async (req, res) => {
       }
 
       filter.priority = priority;
+    }
+
+    if (category) {
+      if (!validCategories.includes(category)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid category filter.",
+        });
+      }
+
+      filter.category = category;
     }
 
     if (courseId) {
@@ -157,16 +176,16 @@ const getAssignments = async (req, res) => {
       assignments,
     });
   } catch (error) {
-    console.error("Get assignments error:", error);
+    console.error("Get tasks error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve assignments.",
+      message: "Failed to retrieve tasks.",
     });
   }
 };
 
-// Update an assignment
+// Update an assignment or task
 const updateAssignment = async (req, res) => {
   try {
     const { id } = req.params;
@@ -174,13 +193,14 @@ const updateAssignment = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid assignment ID.",
+        message: "Invalid task ID.",
       });
     }
 
     const allowedFields = [
       "title",
       "description",
+      "category",
       "courseId",
       "dueDate",
       "priority",
@@ -208,7 +228,17 @@ const updateAssignment = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Assignment title cannot be empty.",
+        message: "Task title cannot be empty.",
+      });
+    }
+
+    if (
+      Object.prototype.hasOwnProperty.call(updates, "category") &&
+      !validCategories.includes(updates.category)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid task category.",
       });
     }
 
@@ -224,7 +254,7 @@ const updateAssignment = async (req, res) => {
 
     if (
       Object.prototype.hasOwnProperty.call(updates, "priority") &&
-      !["low", "medium", "high"].includes(updates.priority)
+      !validPriorities.includes(updates.priority)
     ) {
       return res.status(400).json({
         success: false,
@@ -234,7 +264,7 @@ const updateAssignment = async (req, res) => {
 
     if (
       Object.prototype.hasOwnProperty.call(updates, "status") &&
-      !["pending", "completed"].includes(updates.status)
+      !validStatuses.includes(updates.status)
     ) {
       return res.status(400).json({
         success: false,
@@ -271,26 +301,26 @@ const updateAssignment = async (req, res) => {
     if (!assignment) {
       return res.status(404).json({
         success: false,
-        message: "Assignment not found.",
+        message: "Task not found.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Assignment updated successfully.",
+      message: "Task updated successfully.",
       assignment,
     });
   } catch (error) {
-    console.error("Update assignment error:", error);
+    console.error("Update task error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to update assignment.",
+      message: "Failed to update task.",
     });
   }
 };
 
-// Delete an assignment
+// Delete an assignment or task
 const deleteAssignment = async (req, res) => {
   try {
     const { id } = req.params;
@@ -298,7 +328,7 @@ const deleteAssignment = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid assignment ID.",
+        message: "Invalid task ID.",
       });
     }
 
@@ -310,20 +340,20 @@ const deleteAssignment = async (req, res) => {
     if (!assignment) {
       return res.status(404).json({
         success: false,
-        message: "Assignment not found.",
+        message: "Task not found.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Assignment deleted successfully.",
+      message: "Task deleted successfully.",
     });
   } catch (error) {
-    console.error("Delete assignment error:", error);
+    console.error("Delete task error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to delete assignment.",
+      message: "Failed to delete task.",
     });
   }
 };
