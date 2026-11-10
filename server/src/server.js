@@ -12,6 +12,7 @@ const connectDB= require("./config/db");
 const workRoutes = require("./routes/workRoutes");
 const studyRoutes = require("./routes/studyRoutes");
 const assignmentRoutes = require("./routes/assignmentRoutes");
+const calendarEventRoutes = require("./routes/calendarEventRoutes");
 
 const app = express();
 app.use(morgan("dev"));
@@ -34,6 +35,7 @@ app.use("/api/transactions", protect, transactionRoutes);
 app.use("/api/work-shifts", protect, workRoutes);
 app.use("/api/study", protect, studyRoutes);
 app.use("/api/assignments", protect, assignmentRoutes);
+app.use("/api/calendar-events", protect, calendarEventRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
