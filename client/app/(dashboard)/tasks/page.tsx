@@ -22,6 +22,15 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { toast } from "sonner";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 type Category = "academic" | "personal" | "project" | "other";
 type Priority = "low" | "medium" | "high";
@@ -132,7 +141,6 @@ export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   const [activeCategory, setActiveCategory] = useState<
     Category | "all"
@@ -152,6 +160,8 @@ export default function TasksPage() {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [form, setForm] = useState<TaskForm>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadTasks = useCallback(async () => {
     try {
@@ -172,11 +182,6 @@ export default function TasksPage() {
   useEffect(() => {
     loadTasks();
   }, [loadTasks]);
-
-  const showNotice = (message: string) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 3000);
-  };
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
@@ -276,14 +281,14 @@ export default function TasksPage() {
           }
         );
 
-        showNotice("Task updated successfully.");
+        toast.success("Task updated successfully.");
       } else {
         await apiRequest<SingleTaskResponse>("/assignments", {
           method: "POST",
           body: JSON.stringify(payload),
         });
 
-        showNotice("Task created successfully.");
+        toast.success("Task created successfully.");
       }
 
       setModalOpen(false);
@@ -321,40 +326,41 @@ export default function TasksPage() {
         )
       );
 
-      showNotice(
-        newStatus === "completed"
-          ? "Task completed."
-          : "Task marked as pending."
-      );
+      if (newStatus === "completed") {
+        toast.success("Task completed.");
+      } else {
+        toast.info("Task marked as pending.");
+      }
     } catch (err) {
-      setError(
+      toast.error(
         err instanceof Error ? err.message : "Could not update task."
       );
     }
   };
 
-  const deleteTask = async (task: Task) => {
-    const confirmed = window.confirm(
-      `Delete "${task.title}"? This cannot be undone.`
-    );
+  const deleteTask = async () => {
+    if (!taskToDelete || deleting) return;
 
-    if (!confirmed) return;
+    setDeleting(true);
 
     try {
       await apiRequest<{ success: boolean }>(
-        `/assignments/${task._id}`,
+        `/assignments/${taskToDelete._id}`,
         { method: "DELETE" }
       );
 
       setTasks((previous) =>
-        previous.filter((item) => item._id !== task._id)
+        previous.filter((item) => item._id !== taskToDelete._id)
       );
 
-      showNotice("Task deleted.");
+      toast.success("Task deleted successfully.");
+      setTaskToDelete(null);
     } catch (err) {
-      setError(
+      toast.error(
         err instanceof Error ? err.message : "Could not delete task."
       );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -396,13 +402,6 @@ export default function TasksPage() {
           </button>
         </div>
       </div>
-
-      {/* Notifications */}
-      {notice && (
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
-          {notice}
-        </div>
-      )}
 
       {error && !modalOpen && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
@@ -592,7 +591,7 @@ export default function TasksPage() {
                 task={task}
                 onToggle={() => toggleTaskStatus(task)}
                 onEdit={() => openEditModal(task)}
-                onDelete={() => deleteTask(task)}
+                onDelete={() => setTaskToDelete(task)}
               />
             ))}
           </div>
@@ -606,36 +605,34 @@ export default function TasksPage() {
       </section>
 
       {/* Create / Edit modal */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal();
+      <Dialog
+        open={modalOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            setModalOpen(true);
+          } else {
+            closeModal();
+          }
+        }}
+      >
+        <DialogContent
+          className="max-h-[90vh] max-w-lg overflow-y-auto border-white/10 bg-[#151520] p-5 sm:p-6"
+          onEscapeKeyDown={(event) => {
+            if (saving) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (saving) event.preventDefault();
           }}
         >
-          <form
-            onSubmit={saveTask}
-            className="my-auto w-full max-w-lg space-y-5 rounded-2xl border border-white/10 bg-[#151520] p-5 shadow-2xl sm:p-6"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold">
-                  {editingTask ? "Edit task" : "Create a task"}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Add the details of your task.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={closeModal}
-                disabled={saving}
-                className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"
-              >
-                <X size={20} />
-              </button>
-            </div>
+          <form onSubmit={saveTask} className="space-y-5">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold">
+                {editingTask ? "Edit task" : "Create a task"}
+              </DialogTitle>
+              <DialogDescription className="text-slate-500">
+                Add the details of your task.
+              </DialogDescription>
+            </DialogHeader>
 
             {error && (
               <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
@@ -762,8 +759,27 @@ export default function TasksPage() {
               </button>
             </div>
           </form>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        open={!!taskToDelete}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setTaskToDelete(null);
+        }}
+        title="Delete this task?"
+        description={
+          taskToDelete
+            ? `Are you sure you want to delete "${taskToDelete.title}"? This action cannot be undone.`
+            : "This action cannot be undone."
+        }
+        confirmText="Delete task"
+        cancelText="Keep task"
+        onConfirm={deleteTask}
+        isLoading={deleting}
+        variant="danger"
+      />
     </div>
   );
 }
