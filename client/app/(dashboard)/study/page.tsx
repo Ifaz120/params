@@ -12,13 +12,24 @@ import {
   Trash2,
   Pencil,
   Check,
-  X,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
-  AlertCircle,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { notify } from "@/lib/notifications";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import FormField from "@/components/ui/form-field";
+import SubmitButton from "@/components/ui/submit-button";
+import LoadingState from "@/components/ui/loading-state";
+import EmptyStateComponent from "@/components/ui/empty-state";
+import ErrorState from "@/components/ui/error-state";
 
 type Tab = "overview" | "courses" | "academic" | "personal" | "assignments";
 type RoutineType = "academic" | "personal";
@@ -119,7 +130,7 @@ const emptyAssignment = {
   description: "",
   courseId: "",
   dueDate: "",
-  priority: "medium" as const,
+  priority: "medium" as "low" | "medium" | "high",
 };
 
 const emptyEntry = {
@@ -135,7 +146,13 @@ export default function StudyPage() {
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmText?: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [academicEntries, setAcademicEntries] = useState<RoutineEntry[]>([]);
@@ -199,7 +216,7 @@ export default function StudyPage() {
         loadAssignments(),
       ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load study data.");
+      notify.error(err instanceof Error ? err.message : "Failed to load study data.");
     } finally {
       setLoading(false);
     }
@@ -229,9 +246,24 @@ export default function StudyPage() {
     loadEffectiveSchedule();
   }, [loadEffectiveSchedule]);
 
-  const showNotice = (message: string) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 3000);
+  const showNotice = (message: string) => notify.success(message);
+
+  const askForConfirmation = (
+    title: string,
+    description: string,
+    onConfirm: () => Promise<void>,
+    confirmText = "Confirm"
+  ) => setConfirmState({ title, description, onConfirm, confirmText });
+
+  const runConfirmation = async () => {
+    if (!confirmState || confirmLoading) return;
+    setConfirmLoading(true);
+    try {
+      await confirmState.onConfirm();
+      setConfirmState(null);
+    } finally {
+      setConfirmLoading(false);
+    }
   };
 
   const currentRoutine =
@@ -286,20 +318,26 @@ export default function StudyPage() {
       setCourseForm(emptyCourse);
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save course.");
+      notify.error(err instanceof Error ? err.message : "Could not save course.");
     }
   };
 
   const deleteCourse = async (id: string) => {
-    if (!window.confirm("Delete this course?")) return;
-
-    try {
-      await apiRequest(`/study/courses/${id}`, { method: "DELETE" });
-      await Promise.all([loadCourses(), loadRoutine("academic"), loadRoutine("personal")]);
-      showNotice("Course deleted.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete course.");
-    }
+    askForConfirmation(
+      "Delete course?",
+      "This will remove the course from your workspace. Continue?",
+      async () => {
+        try {
+          await apiRequest(`/study/courses/${id}`, { method: "DELETE" });
+          await Promise.all([loadCourses(), loadRoutine("academic"), loadRoutine("personal")]);
+          showNotice("Course deleted.");
+        } catch (err) {
+          notify.error(err instanceof Error ? err.message : "Could not delete course.");
+          throw err;
+        }
+      },
+      "Delete course"
+    );
   };
 
   const saveRoutine = async (type: RoutineType, entries: RoutineEntry[]) => {
@@ -365,23 +403,30 @@ export default function StudyPage() {
       setEntryModal(false);
       showNotice("Routine entry saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save routine entry.");
+      notify.error(err instanceof Error ? err.message : "Could not save routine entry.");
     }
   };
 
   const deleteEntry = async (entry: RoutineEntry) => {
-    if (!entry._id || !window.confirm("Delete this routine entry?")) return;
-
-    try {
-      await apiRequest(
-        `/study/routines/${routineFilter}/entries/${entry._id}`,
-        { method: "DELETE" }
-      );
-      await loadRoutine(routineFilter);
-      showNotice("Routine entry deleted.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete entry.");
-    }
+    if (!entry._id) return;
+    askForConfirmation(
+      "Delete routine entry?",
+      "This entry will be removed from the selected weekly routine.",
+      async () => {
+        try {
+          await apiRequest(
+            `/study/routines/${routineFilter}/entries/${entry._id}`,
+            { method: "DELETE" }
+          );
+          await loadRoutine(routineFilter);
+          showNotice("Routine entry deleted.");
+        } catch (err) {
+          notify.error(err instanceof Error ? err.message : "Could not delete entry.");
+          throw err;
+        }
+      },
+      "Delete entry"
+    );
   };
 
   const saveAssignment = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -413,7 +458,7 @@ export default function StudyPage() {
       setAssignmentForm(emptyAssignment);
       await loadAssignments();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save assignment.");
+      notify.error(err instanceof Error ? err.message : "Could not save assignment.");
     }
   };
 
@@ -428,20 +473,26 @@ export default function StudyPage() {
       await loadAssignments();
       showNotice("Assignment status updated.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update assignment.");
+      notify.error(err instanceof Error ? err.message : "Could not update assignment.");
     }
   };
 
   const deleteAssignment = async (id: string) => {
-    if (!window.confirm("Delete this assignment?")) return;
-
-    try {
-      await apiRequest(`/assignments/${id}`, { method: "DELETE" });
-      await loadAssignments();
-      showNotice("Assignment deleted.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete assignment.");
-    }
+    askForConfirmation(
+      "Delete assignment?",
+      "This assignment will be permanently removed from your study workspace.",
+      async () => {
+        try {
+          await apiRequest(`/assignments/${id}`, { method: "DELETE" });
+          await loadAssignments();
+          showNotice("Assignment deleted.");
+        } catch (err) {
+          notify.error(err instanceof Error ? err.message : "Could not delete assignment.");
+          throw err;
+        }
+      },
+      "Delete assignment"
+    );
   };
 
   const saveDateOverride = async () => {
@@ -467,25 +518,29 @@ export default function StudyPage() {
       await loadEffectiveSchedule();
       showNotice("Date override saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save override.");
+      notify.error(err instanceof Error ? err.message : "Could not save override.");
     }
   };
 
   const restoreWeeklySchedule = async () => {
-    if (!window.confirm("Remove this date override and restore the weekly routine?")) {
-      return;
-    }
-
-    try {
-      await apiRequest(
-        `/study/routines/${routineFilter}/overrides/${selectedDate}`,
-        { method: "DELETE" }
-      );
-      await loadEffectiveSchedule();
-      showNotice("Weekly routine restored for this date.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not restore routine.");
-    }
+    askForConfirmation(
+      "Restore weekly schedule?",
+      "The date-specific override will be removed and the weekly routine will apply again.",
+      async () => {
+        try {
+          await apiRequest(
+            `/study/routines/${routineFilter}/overrides/${selectedDate}`,
+            { method: "DELETE" }
+          );
+          await loadEffectiveSchedule();
+          showNotice("Weekly routine restored for this date.");
+        } catch (err) {
+          notify.error(err instanceof Error ? err.message : "Could not restore routine.");
+          throw err;
+        }
+      },
+      "Restore schedule"
+    );
   };
 
   const changeEffectiveEntry = (
@@ -605,21 +660,7 @@ export default function StudyPage() {
       </div>
 
       {/* Notifications */}
-      {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          <AlertCircle size={17} />
-          {error}
-          <button onClick={() => setError("")} className="ml-auto">
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {notice && (
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
-          {notice}
-        </div>
-      )}
+      
 
       {/* Navigation */}
       <div className="flex gap-2 overflow-x-auto border-b border-white/[0.07] pb-3">
@@ -640,10 +681,14 @@ export default function StudyPage() {
       </div>
 
       {loading ? (
-        <div className="flex min-h-64 items-center justify-center text-sm text-gray-500">
-          <RefreshCw size={18} className="mr-2 animate-spin" />
-          Loading your study workspace...
-        </div>
+        <LoadingState message="Loading your study workspace..." />
+      ) : error ? (
+        <ErrorState
+          title="Couldn't load your study workspace"
+          description={error}
+          onRetry={loadAll}
+          retryText="Try again"
+        />
       ) : (
         <>
           {/* OVERVIEW */}
@@ -704,7 +749,7 @@ export default function StudyPage() {
                   </div>
 
                   {upcomingAssignments.length === 0 ? (
-                    <EmptyState text="No upcoming deadlines." />
+                    <EmptyStateComponent title="No upcoming deadlines." />
                   ) : (
                     <div className="space-y-3">
                       {upcomingAssignments.map((assignment) => (
@@ -746,7 +791,7 @@ export default function StudyPage() {
                   {academicEntries
                     .filter((entry) => entry.dayOfWeek === new Date().getDay())
                     .length === 0 ? (
-                    <EmptyState text="No academic classes scheduled for today." />
+                    <EmptyStateComponent title="You haven't added any courses yet." />
                   ) : (
                     <div className="space-y-3">
                       {academicEntries
@@ -820,7 +865,7 @@ export default function StudyPage() {
               />
 
               {courses.length === 0 ? (
-                <EmptyState text="You haven't added any courses yet." />
+                <EmptyStateComponent title="Nothing scheduled" />
               ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {courses.map((course) => (
@@ -1145,7 +1190,7 @@ export default function StudyPage() {
               </div>
 
               {filteredAssignments.length === 0 ? (
-                <EmptyState text="No assignments found for this filter." />
+                <EmptyStateComponent title="No assignments found for this filter." />
               ) : (
                 <div className="space-y-3">
                   {filteredAssignments.map((assignment) => (
@@ -1218,11 +1263,11 @@ export default function StudyPage() {
       )}
 
       {/* COURSE MODAL */}
-      {courseModal && (
-        <Modal
-          title={editingCourse ? "Edit course" : "Add a course"}
-          onClose={() => setCourseModal(false)}
-        >
+      <Dialog open={courseModal} onOpenChange={setCourseModal}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-white/10 bg-[#111119] text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingCourse ? "Edit course" : "Add a course"}</DialogTitle>
+          </DialogHeader>
           <form onSubmit={saveCourse} className="space-y-4">
             <FormField label="Course name *">
               <input
@@ -1290,15 +1335,15 @@ export default function StudyPage() {
               submitLabel={editingCourse ? "Save changes" : "Create course"}
             />
           </form>
-        </Modal>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* ASSIGNMENT MODAL */}
-      {assignmentModal && (
-        <Modal
-          title={editingAssignment ? "Edit assignment" : "New assignment"}
-          onClose={() => setAssignmentModal(false)}
-        >
+      <Dialog open={assignmentModal} onOpenChange={setAssignmentModal}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-white/10 bg-[#111119] text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingAssignment ? "Edit assignment" : "New assignment"}</DialogTitle>
+          </DialogHeader>
           <form onSubmit={saveAssignment} className="space-y-4">
             <FormField label="Assignment title *">
               <input
@@ -1356,7 +1401,7 @@ export default function StudyPage() {
                 />
               </FormField>
 
-              <FormField label="Priority">
+              <FormField label="Priority">assignmentForm
                 <select
                   value={assignmentForm.priority}
                   onChange={(event) =>
@@ -1379,15 +1424,15 @@ export default function StudyPage() {
               submitLabel={editingAssignment ? "Save changes" : "Create assignment"}
             />
           </form>
-        </Modal>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* ROUTINE ENTRY MODAL */}
-      {entryModal && (
-        <Modal
-          title={editingEntry ? "Edit routine entry" : "Add routine entry"}
-          onClose={() => setEntryModal(false)}
-        >
+      <Dialog open={entryModal} onOpenChange={setEntryModal}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-white/10 bg-[#111119] text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingEntry ? "Edit routine entry" : "Add routine entry"}</DialogTitle>
+          </DialogHeader>
           <form onSubmit={saveEntry} className="space-y-4">
             <FormField label="Title *">
               <input
@@ -1472,21 +1517,26 @@ export default function StudyPage() {
               submitLabel={editingEntry ? "Save changes" : "Add to routine"}
             />
           </form>
-        </Modal>
-      )}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!confirmState}
+        onOpenChange={(open) => {
+          if (!open && !confirmLoading) setConfirmState(null);
+        }}
+        title={confirmState?.title || "Are you sure?"}
+        description={confirmState?.description || ""}
+        confirmText={confirmState?.confirmText || "Confirm"}
+        onConfirm={runConfirmation}
+        isLoading={confirmLoading}
+        variant="danger"
+      />
     </div>
   );
 }
 
 /* Small reusable UI components */
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-gray-500">
-      {text}
-    </div>
-  );
-}
 
 function SectionHeader({
   title,
@@ -1544,54 +1594,6 @@ function IconButton({
   );
 }
 
-function FormField({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block space-y-2">
-      <span className="text-xs text-gray-400">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Modal({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="my-auto w-full max-w-lg rounded-2xl border border-white/10 bg-[#111119] p-5 shadow-2xl sm:p-6">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-gray-500 hover:bg-white/[0.06] hover:text-white"
-            aria-label="Close modal"
-          >
-            <X size={18} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function ModalActions({
   onCancel,
   submitLabel,
@@ -1604,9 +1606,7 @@ function ModalActions({
       <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:bg-white/[0.05]">
         Cancel
       </button>
-      <button type="submit" className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-500">
-        {submitLabel}
-      </button>
+      <SubmitButton>{submitLabel}</SubmitButton>
     </div>
   );
 }

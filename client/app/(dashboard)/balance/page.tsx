@@ -11,12 +11,29 @@ import {
   ArrowUpRight,
   Trash2,
   RefreshCw,
-  X,
   CalendarDays,
   Search,
   Receipt,
 } from "lucide-react";
+
 import { apiRequest } from "@/lib/api";
+import { notify } from "@/lib/notifications";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import LoadingState from "@/components/ui/loading-state";
+import EmptyState from "@/components/ui/empty-state";
+import ErrorState from "@/components/ui/error-state";
+import FormField from "@/components/ui/form-field";
+import SubmitButton from "@/components/ui/submit-button";
 
 type Summary = {
   income: number;
@@ -52,13 +69,15 @@ type TransactionForm = {
   date: string;
 };
 
-const initialForm: TransactionForm = {
+const getToday = () => new Date().toISOString().split("T")[0];
+
+const createInitialForm = (): TransactionForm => ({
   type: "expense",
   amount: "",
   category: "",
   description: "",
-  date: new Date().toISOString().split("T")[0],
-};
+  date: getToday(),
+});
 
 const categories = {
   income: [
@@ -89,22 +108,26 @@ export default function BalancePage() {
   });
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState<TransactionForm>(initialForm);
+  const [form, setForm] = useState<TransactionForm>(createInitialForm);
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [transactionToDelete, setTransactionToDelete] =
+    useState<Transaction | null>(null);
 
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [error, setError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
 
-  // Fetch summary and transaction history
+  // Fetch summary and transaction history.
   const fetchData = useCallback(async () => {
     try {
-      setError("");
+      setLoadError("");
 
       const [summaryResponse, transactionResponse] = await Promise.all([
         apiRequest<SummaryResponse>("/transactions/summary"),
@@ -113,12 +136,17 @@ export default function BalancePage() {
 
       setSummary(summaryResponse.data);
       setTransactions(transactionResponse.data);
+
+      return true;
     } catch (err) {
-      setError(
+      const message =
         err instanceof Error
           ? err.message
-          : "Unable to load transaction data."
-      );
+          : "Unable to load transaction data.";
+
+      setLoadError(message);
+
+      return false;
     } finally {
       setLoading(false);
     }
@@ -128,7 +156,7 @@ export default function BalancePage() {
     fetchData();
   }, [fetchData]);
 
-  // Currency formatter
+  // Currency formatter.
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("en-BD", {
       style: "currency",
@@ -136,7 +164,7 @@ export default function BalancePage() {
       maximumFractionDigits: 2,
     }).format(amount);
 
-  // Date formatter
+  // Date formatter.
   const formatDate = (date: string) =>
     new Date(date).toLocaleDateString("en-BD", {
       day: "numeric",
@@ -144,37 +172,34 @@ export default function BalancePage() {
       year: "numeric",
     });
 
-  // Open transaction modal
+  // Open transaction modal.
   const openModal = (type: "income" | "expense") => {
     setForm({
-      ...initialForm,
+      ...createInitialForm(),
       type,
-      date: new Date().toISOString().split("T")[0],
     });
-    setError("");
-    setSuccessMessage("");
+
     setModalOpen(true);
   };
 
-  // Create transaction
+  // Create transaction.
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const amount = Number(form.amount);
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Please enter a valid amount.");
+      notify.error("Please enter a valid amount.");
       return;
     }
 
     if (!form.category.trim()) {
-      setError("Please select a category.");
+      notify.error("Please select a category.");
       return;
     }
 
     try {
       setSubmitting(true);
-      setError("");
 
       await apiRequest("/transactions", {
         method: "POST",
@@ -185,12 +210,13 @@ export default function BalancePage() {
       });
 
       setModalOpen(false);
-      setForm(initialForm);
-      setSuccessMessage("Transaction added successfully.");
+      setForm(createInitialForm());
+
+      notify.success("Transaction added successfully.");
 
       await fetchData();
     } catch (err) {
-      setError(
+      notify.error(
         err instanceof Error ? err.message : "Failed to add transaction."
       );
     } finally {
@@ -198,34 +224,43 @@ export default function BalancePage() {
     }
   };
 
-  // Delete transaction
-  const handleDelete = async (id: string) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this transaction?"
-    );
+  // Open delete confirmation.
+  const openDeleteConfirmation = (transaction: Transaction) => {
+    setTransactionToDelete(transaction);
+    setConfirmOpen(true);
+  };
 
-    if (!confirmed) return;
+  // Delete transaction after confirmation.
+  const handleDelete = async () => {
+    if (!transactionToDelete) return;
+
+    const id = transactionToDelete._id;
 
     try {
       setDeletingId(id);
-      setError("");
 
       await apiRequest(`/transactions/${id}`, {
         method: "DELETE",
       });
 
-      setSuccessMessage("Transaction deleted successfully.");
+      setConfirmOpen(false);
+      setTransactionToDelete(null);
+
+      notify.success("Transaction deleted successfully.");
+
       await fetchData();
     } catch (err) {
-      setError(
+      notify.error(
         err instanceof Error ? err.message : "Failed to delete transaction."
       );
+
+      throw err;
     } finally {
       setDeletingId(null);
     }
   };
 
-  // Filter transactions
+  // Filter transactions.
   const filteredTransactions = useMemo(() => {
     return transactions.filter((transaction) => {
       const matchesType =
@@ -270,7 +305,6 @@ export default function BalancePage() {
 
   return (
     <main className="space-y-8 text-white">
-
       {/* Page heading */}
       <section className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -288,6 +322,7 @@ export default function BalancePage() {
         </div>
 
         <button
+          type="button"
           onClick={fetchData}
           disabled={loading}
           className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#15151f] px-4 py-3 text-sm text-gray-300 transition hover:border-violet-500/40 hover:text-white disabled:opacity-50"
@@ -297,26 +332,13 @@ export default function BalancePage() {
         </button>
       </section>
 
-      {/* Notifications */}
-      {error && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300">
-          {error}
-          <button onClick={() => setError("")} aria-label="Dismiss error">
-            <X size={17} />
-          </button>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-300">
-          {successMessage}
-          <button
-            onClick={() => setSuccessMessage("")}
-            aria-label="Dismiss success message"
-          >
-            <X size={17} />
-          </button>
-        </div>
+      {/* Loading error */}
+      {loadError && !loading && (
+        <ErrorState
+          title="Couldn't load transactions"
+          description={loadError}
+          onRetry={fetchData}
+        />
       )}
 
       {/* Summary cards */}
@@ -376,6 +398,7 @@ export default function BalancePage() {
 
           <div className="flex flex-wrap gap-3">
             <button
+              type="button"
               onClick={() => openModal("income")}
               className="flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-400"
             >
@@ -384,6 +407,7 @@ export default function BalancePage() {
             </button>
 
             <button
+              type="button"
               onClick={() => openModal("expense")}
               className="flex items-center gap-2 rounded-xl bg-rose-500/15 px-5 py-3 text-sm font-semibold text-rose-300 ring-1 ring-rose-500/20 transition hover:bg-rose-500/25"
             >
@@ -396,7 +420,6 @@ export default function BalancePage() {
 
       {/* Transaction history */}
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#111119]">
-
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 p-6">
           <div>
             <h2 className="text-lg font-semibold">Transaction History</h2>
@@ -415,6 +438,7 @@ export default function BalancePage() {
           <div className="flex flex-wrap gap-2">
             {["all", "income", "expense"].map((item) => (
               <button
+                type="button"
                 key={item}
                 onClick={() => setFilter(item)}
                 className={`rounded-lg px-4 py-2 text-xs font-medium capitalize transition ${
@@ -430,6 +454,7 @@ export default function BalancePage() {
 
           <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#09090f] px-3 py-2.5 sm:w-64">
             <Search size={16} className="text-gray-500" />
+
             <input
               type="text"
               value={search}
@@ -443,22 +468,26 @@ export default function BalancePage() {
         {/* Transaction list */}
         <div className="divide-y divide-white/[0.05]">
           {loading ? (
-            <div className="p-10 text-center text-sm text-gray-500">
-              Loading transactions...
+            <LoadingState message="Loading transactions..." />
+          ) : loadError ? (
+            <div className="p-6 text-center text-sm text-gray-500">
+              Transaction history is unavailable.
             </div>
           ) : filteredTransactions.length === 0 ? (
-            <div className="flex flex-col items-center px-6 py-14 text-center">
-              <div className="mb-4 rounded-2xl bg-violet-500/10 p-4">
-                <Receipt size={28} className="text-violet-400" />
-              </div>
-
-              <h3 className="font-medium text-gray-200">
-                No transactions found
-              </h3>
-
-              <p className="mt-2 text-sm text-gray-500">
-                Try another filter or add a new transaction.
-              </p>
+            <div className="p-5">
+              <EmptyState
+                icon={<Receipt size={24} />}
+                title={
+                  transactions.length === 0
+                    ? "No transactions yet"
+                    : "No transactions found"
+                }
+                description={
+                  transactions.length === 0
+                    ? "Your recorded income and expenses will appear here."
+                    : "Try another filter or search term."
+                }
+              />
             </div>
           ) : (
             filteredTransactions.map((transaction) => {
@@ -517,9 +546,10 @@ export default function BalancePage() {
                     </p>
 
                     <button
-                      onClick={() => handleDelete(transaction._id)}
+                      type="button"
+                      onClick={() => openDeleteConfirmation(transaction)}
                       disabled={deletingId === transaction._id}
-                      aria-label="Delete transaction"
+                      aria-label={`Delete ${transaction.category} transaction`}
                       title="Delete transaction"
                       className="rounded-lg p-2 text-gray-600 transition hover:bg-rose-500/10 hover:text-rose-400 disabled:opacity-40"
                     >
@@ -538,165 +568,180 @@ export default function BalancePage() {
       </section>
 
       {/* Add transaction modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-violet-500/20 bg-[#11111c] shadow-2xl shadow-black/50">
+      <Dialog
+        open={modalOpen}
+        onOpenChange={(open) => {
+          if (submitting) return;
+          setModalOpen(open);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto border-violet-500/20 bg-[#11111c] p-0">
+          <DialogHeader className="border-b border-white/10 p-6">
+            <DialogTitle className="text-xl">
+              Add Transaction
+            </DialogTitle>
 
-            <div className="flex items-center justify-between border-b border-white/10 p-6">
-              <div>
-                <h2 className="text-xl font-semibold">
-                  Add Transaction
-                </h2>
-                <p className="mt-1 text-xs text-gray-500">
-                  Record a new financial activity.
-                </p>
+            <DialogDescription className="text-xs text-gray-500">
+              Record a new financial activity.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-5 p-6">
+            {/* Transaction type */}
+            <FormField label="Transaction Type" htmlFor="transaction-type">
+              <div
+                id="transaction-type"
+                className="grid grid-cols-2 gap-3"
+              >
+                {(["income", "expense"] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() =>
+                      setForm({ ...form, type, category: "" })
+                    }
+                    className={`rounded-xl border py-3 text-sm font-medium capitalize transition ${
+                      form.type === type
+                        ? type === "income"
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                          : "border-rose-500/40 bg-rose-500/10 text-rose-400"
+                        : "border-white/10 bg-white/[0.03] text-gray-400"
+                    }`}
+                  >
+                    {type}
+                  </button>
+                ))}
               </div>
+            </FormField>
 
+            {/* Amount */}
+            <FormField
+              label="Amount (BDT)"
+              htmlFor="transaction-amount"
+              required
+            >
+              <input
+                id="transaction-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                value={form.amount}
+                onChange={(e) =>
+                  setForm({ ...form, amount: e.target.value })
+                }
+                placeholder="Enter amount"
+                className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+              />
+            </FormField>
+
+            {/* Category */}
+            <FormField
+              label="Category"
+              htmlFor="transaction-category"
+              required
+            >
+              <select
+                id="transaction-category"
+                required
+                value={form.category}
+                onChange={(e) =>
+                  setForm({ ...form, category: e.target.value })
+                }
+                className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
+              >
+                <option value="">Select category</option>
+
+                {categories[form.type].map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            {/* Description */}
+            <FormField
+              label="Description (optional)"
+              htmlFor="transaction-description"
+            >
+              <input
+                id="transaction-description"
+                type="text"
+                value={form.description}
+                onChange={(e) =>
+                  setForm({ ...form, description: e.target.value })
+                }
+                placeholder="What was this transaction for?"
+                className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+              />
+            </FormField>
+
+            {/* Date */}
+            <FormField
+              label="Transaction Date"
+              htmlFor="transaction-date"
+              required
+            >
+              <input
+                id="transaction-date"
+                type="date"
+                required
+                value={form.date}
+                onChange={(e) =>
+                  setForm({ ...form, date: e.target.value })
+                }
+                className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
+              />
+            </FormField>
+
+            <DialogFooter className="border-t border-white/10 pt-5">
               <button
+                type="button"
                 onClick={() => setModalOpen(false)}
                 disabled={submitting}
-                className="rounded-lg p-2 text-gray-400 transition hover:bg-white/10 hover:text-white"
-                aria-label="Close modal"
+                className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-gray-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <X size={20} />
+                Cancel
               </button>
-            </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5 p-6">
-
-              {/* Transaction type */}
-              <div>
-                <label className="mb-2 block text-xs font-medium text-gray-400">
-                  Transaction Type
-                </label>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {(["income", "expense"] as const).map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() =>
-                        setForm({ ...form, type, category: "" })
-                      }
-                      className={`rounded-xl border py-3 text-sm font-medium capitalize transition ${
-                        form.type === type
-                          ? type === "income"
-                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                            : "border-rose-500/40 bg-rose-500/10 text-rose-400"
-                          : "border-white/10 bg-white/[0.03] text-gray-400"
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Amount */}
-              <div>
-                <label className="mb-2 block text-xs font-medium text-gray-400">
-                  Amount (BDT)
-                </label>
-
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  value={form.amount}
-                  onChange={(e) =>
-                    setForm({ ...form, amount: e.target.value })
-                  }
-                  placeholder="Enter amount"
-                  className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
-                />
-              </div>
-
-              {/* Category */}
-              <div>
-                <label className="mb-2 block text-xs font-medium text-gray-400">
-                  Category
-                </label>
-
-                <select
-                  required
-                  value={form.category}
-                  onChange={(e) =>
-                    setForm({ ...form, category: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
-                >
-                  <option value="">Select category</option>
-
-                  {categories[form.type].map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="mb-2 block text-xs font-medium text-gray-400">
-                  Description (optional)
-                </label>
-
-                <input
-                  type="text"
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                  placeholder="What was this transaction for?"
-                  className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
-                />
-              </div>
-
-              {/* Date */}
-              <div>
-                <label className="mb-2 block text-xs font-medium text-gray-400">
-                  Transaction Date
-                </label>
-
-                <input
-                  type="date"
-                  required
-                  value={form.date}
-                  onChange={(e) =>
-                    setForm({ ...form, date: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
-                />
-              </div>
-
-              {error && (
-                <p className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-300">
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-900/20 transition hover:from-violet-500 hover:to-purple-500 disabled:cursor-not-allowed disabled:opacity-50"
+              <SubmitButton
+                isLoading={submitting}
+                loadingText="Saving..."
+                className="flex-1 bg-gradient-to-r from-violet-600 to-purple-600 py-3.5 shadow-lg shadow-violet-900/20 hover:from-violet-500 hover:to-purple-500"
               >
-                {submitting ? (
-                  <>
-                    <RefreshCw size={16} className="animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <Plus size={17} />
-                    Save Transaction
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+                <Plus size={17} />
+                Save Transaction
+              </SubmitButton>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (deletingId) return;
+
+          setConfirmOpen(open);
+
+          if (!open) {
+            setTransactionToDelete(null);
+          }
+        }}
+        title="Delete transaction?"
+        description={
+          transactionToDelete
+            ? `Are you sure you want to delete this ${transactionToDelete.type} transaction (${transactionToDelete.category}, ${formatCurrency(transactionToDelete.amount)})? This action cannot be undone.`
+            : "Are you sure you want to delete this transaction?"
+        }
+        confirmText="Delete Transaction"
+        cancelText="Keep Transaction"
+        onConfirm={handleDelete}
+        isLoading={deletingId !== null}
+        variant="danger"
+      />
     </main>
   );
 }
