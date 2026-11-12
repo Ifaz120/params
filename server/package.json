@@ -1,3 +1,4 @@
+
 {
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -14,7 +15,8 @@
     "zod": "^4.6.7"
   },
   "scripts": {
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10"
