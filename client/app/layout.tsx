@@ -1,9 +1,12 @@
+
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
+
 import { AuthProvider } from "@/app/context/AuthContext";
+import { ThemeProvider } from "@/app/context/ThemeContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,16 +32,20 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-screen min-w-0">
         <AuthProvider>
-          {children}
-          <Toaster
-            theme="dark"
-            position="bottom-right"
-            richColors
-            closeButton
-          />
+          <ThemeProvider>
+            {children}
+
+            <Toaster
+              theme="dark"
+              position="bottom-right"
+              richColors
+              closeButton
+            />
+          </ThemeProvider>
         </AuthProvider>
       </body>
     </html>
