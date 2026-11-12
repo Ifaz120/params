@@ -33,6 +33,11 @@
   --color-warning: #d97706;
   --color-error: #dc2626;
 
+  /* Typography */
+  --color-content-secondary: #5b5568;
+  --color-content-muted: #716a80;
+  --color-content-subtle: #898294;
+
   --radius-box: 1rem;
   --radius-field: 0.75rem;
 }
@@ -65,10 +70,51 @@
   --color-warning: #fbbf24;
   --color-error: #f87171;
 
+  /* Typography */
+  --color-content-secondary: #b8b2c5;
+  --color-content-muted: #958da7;
+  --color-content-subtle: #777086;
+
   --radius-box: 1rem;
   --radius-field: 0.75rem;
 }
 
+/* Semantic typography utilities */
+@utility text-content-secondary {
+  color: var(--color-content-secondary);
+}
+
+@utility text-content-muted {
+  color: var(--color-content-muted);
+}
+
+@utility text-content-subtle {
+  color: var(--color-content-subtle);
+}
+
 html {
   scroll-behavior: smooth;
+}
+
+
+/* Improve text contrast globally in light mode */
+[data-theme="light"] {
+  --color-base-content: #171122;
+}
+
+/* Stronger secondary text in light mode */
+[data-theme="light"] .text-base-content\/70 {
+  color: #393247;
+}
+
+[data-theme="light"] .text-base-content\/60 {
+  color: #494256;
+}
+
+[data-theme="light"] .text-base-content\/50 {
+  color: #595267;
+}
+
+[data-theme="light"] .text-base-content\/40 {
+  color: #696276;
 }

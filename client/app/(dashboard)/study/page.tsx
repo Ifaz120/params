@@ -125,12 +125,14 @@ const emptyCourse = {
   description: "",
 };
 
+type AssignmentPriority = "low" | "medium" | "high";
+
 const emptyAssignment = {
   title: "",
   description: "",
   courseId: "",
   dueDate: "",
-  priority: "medium" as "low" | "medium" | "high",
+  priority: "medium" as AssignmentPriority,
 };
 
 const emptyEntry = {
@@ -199,7 +201,7 @@ export default function StudyPage() {
 
   const loadAssignments = useCallback(async () => {
     const result = await apiRequest<ApiResult<{ assignments: Assignment[] }>>(
-      "/assignments"
+      "/assignments?category=academic"
     );
     setAssignments(result.assignments || []);
   }, []);
@@ -622,29 +624,30 @@ export default function StudyPage() {
   });
 
   const cardClass =
-    "rounded-2xl border border-white/[0.07] bg-[#111119] p-5";
+    "rounded-2xl border border-base-300 bg-base-100 p-5";
   const inputClass =
-    "w-full rounded-xl border border-white/10 bg-[#09090f] px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-violet-500";
+    "w-full rounded-xl border border-base-300 bg-base-200 px-4 py-3 text-sm text-base-content outline-none transition placeholder:text-base-content/50 focus:border-violet-500";
   const buttonClass =
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50";
   const secondaryButton =
-    "inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-gray-300 transition hover:bg-white/[0.08]";
+    "inline-flex items-center justify-center gap-2 rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-sm text-base-content/70 transition hover:bg-base-300 disabled:cursor-not-allowed disabled:opacity-50";
 
   const pageTitle = TABS.find((tab) => tab.id === activeTab)?.label;
 
   return (
-    <div className="min-h-screen space-y-6 pb-10 text-white">
+    <div className="min-h-screen bg-base-200 px-4 py-6 text-base-content sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-8 pb-10">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-violet-400">
+          <div className="mb-2 flex items-center gap-2 text-sm text-primary">
             <GraduationCap size={17} />
             <span>YOUR LEARNING SPACE</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             Study workspace
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-base-content/60">
             Organize your courses, routines and deadlines.
           </p>
         </div>
@@ -663,15 +666,15 @@ export default function StudyPage() {
       
 
       {/* Navigation */}
-      <div className="flex gap-2 overflow-x-auto border-b border-white/[0.07] pb-3">
+      <div className="flex gap-2 overflow-x-auto border-b border-base-300 pb-3">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             onClick={() => setActiveTab(id)}
             className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition ${
               activeTab === id
-                ? "bg-violet-600/15 text-violet-300 ring-1 ring-violet-500/20"
-                : "text-gray-500 hover:bg-white/[0.04] hover:text-gray-200"
+                ? "bg-violet-600/10 text-primary ring-1 ring-violet-500/20"
+                : "text-base-content/60 hover:bg-base-200 hover:text-base-content"
             }`}
           >
             <Icon size={16} />
@@ -700,30 +703,30 @@ export default function StudyPage() {
                     label: "Total courses",
                     value: courses.length,
                     icon: BookOpen,
-                    color: "text-violet-300",
+                    color: "text-primary",
                   },
                   {
                     label: "Pending assignments",
                     value: pendingAssignments.length,
                     icon: ClipboardList,
-                    color: "text-amber-300",
+                    color: "text-warning",
                   },
                   {
                     label: "Completed assignments",
                     value: completedAssignments.length,
                     icon: Check,
-                    color: "text-emerald-300",
+                    color: "text-success",
                   },
                   {
                     label: "Academic classes",
                     value: academicEntries.length,
                     icon: CalendarDays,
-                    color: "text-blue-300",
+                    color: "text-info",
                   },
                 ].map(({ label, value, icon: Icon, color }) => (
                   <div key={label} className={cardClass}>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">{label}</span>
+                      <span className="text-sm text-base-content/60">{label}</span>
                       <Icon size={18} className={color} />
                     </div>
                     <p className="mt-4 text-3xl font-semibold">{value}</p>
@@ -736,13 +739,13 @@ export default function StudyPage() {
                   <div className="mb-5 flex items-center justify-between">
                     <div>
                       <h2 className="font-semibold">Upcoming deadlines</h2>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-base-content/60">
                         Your next pending assignments
                       </p>
                     </div>
                     <button
                       onClick={() => setActiveTab("assignments")}
-                      className="text-xs text-violet-300 hover:text-violet-200"
+                      className="text-xs text-primary hover:text-primary"
                     >
                       View all
                     </button>
@@ -755,13 +758,13 @@ export default function StudyPage() {
                       {upcomingAssignments.map((assignment) => (
                         <div
                           key={assignment._id}
-                          className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.035] p-3.5"
+                          className="flex items-center justify-between gap-3 rounded-xl bg-base-200 p-3.5"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">
                               {assignment.title}
                             </p>
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs text-base-content/60">
                               {formatDate(assignment.dueDate || "")}
                             </p>
                           </div>
@@ -776,13 +779,13 @@ export default function StudyPage() {
                   <div className="mb-5 flex items-center justify-between">
                     <div>
                       <h2 className="font-semibold">Today&apos;s schedule</h2>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-base-content/60">
                         Your academic timetable
                       </p>
                     </div>
                     <button
                       onClick={() => setActiveTab("academic")}
-                      className="text-xs text-violet-300 hover:text-violet-200"
+                      className="text-xs text-primary hover:text-primary"
                     >
                       View routine
                     </button>
@@ -800,16 +803,16 @@ export default function StudyPage() {
                         .map((entry, index) => (
                           <div
                             key={entry._id || index}
-                            className="flex gap-3 rounded-xl bg-white/[0.035] p-3.5"
+                            className="flex gap-3 rounded-xl bg-base-200 p-3.5"
                           >
-                            <div className="w-24 shrink-0 text-xs text-violet-300">
+                            <div className="w-24 shrink-0 text-xs text-primary">
                               {entry.startTime || "Anytime"}
                               {entry.endTime && ` – ${entry.endTime}`}
                             </div>
                             <div>
                               <p className="text-sm font-medium">{entry.title}</p>
                               {entry.notes && (
-                                <p className="mt-1 text-xs text-gray-500">
+                                <p className="mt-1 text-xs text-base-content/60">
                                   {entry.notes}
                                 </p>
                               )}
@@ -828,24 +831,24 @@ export default function StudyPage() {
                 >
                   <div>
                     <p className="font-medium">Add a course</p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-base-content/60">
                       Create a new course in your workspace
                     </p>
                   </div>
-                  <Plus className="text-violet-300" />
+                  <Plus className="text-primary" />
                 </button>
 
                 <button
                   onClick={openNewAssignment}
-                  className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#111119] p-5 text-left transition hover:bg-white/[0.04]"
+                  className="flex items-center justify-between rounded-2xl border border-base-300 bg-base-100 p-5 text-left transition hover:bg-base-200"
                 >
                   <div>
                     <p className="font-medium">Add an assignment</p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-base-content/60">
                       Keep track of your upcoming work
                     </p>
                   </div>
-                  <Plus className="text-violet-300" />
+                  <Plus className="text-primary" />
                 </button>
               </div>
             </div>
@@ -871,7 +874,7 @@ export default function StudyPage() {
                   {courses.map((course) => (
                     <div key={course._id} className={cardClass}>
                       <div className="mb-4 flex items-start justify-between">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/10 text-primary">
                           <BookOpen size={20} />
                         </div>
                         <div className="flex gap-1">
@@ -891,11 +894,11 @@ export default function StudyPage() {
                       </div>
 
                       <h3 className="font-semibold">{course.name}</h3>
-                      <p className="mt-1 text-xs text-violet-300">
+                      <p className="mt-1 text-xs text-primary">
                         {course.code || "No course code"}
                       </p>
 
-                      <div className="mt-5 space-y-2 border-t border-white/[0.07] pt-4 text-xs text-gray-500">
+                      <div className="mt-5 space-y-2 border-t border-base-300 pt-4 text-xs text-base-content/60">
                         {course.credits !== undefined && (
                           <p>{course.credits} credits</p>
                         )}
@@ -936,7 +939,7 @@ export default function StudyPage() {
                   className={`rounded-xl px-4 py-2 text-sm ${
                     routineFilter === "academic"
                       ? "bg-violet-600 text-white"
-                      : "bg-white/[0.05] text-gray-400"
+                      : "bg-base-200 text-base-content/70"
                   }`}
                 >
                   Academic
@@ -946,7 +949,7 @@ export default function StudyPage() {
                   className={`rounded-xl px-4 py-2 text-sm ${
                     routineFilter === "personal"
                       ? "bg-violet-600 text-white"
-                      : "bg-white/[0.05] text-gray-400"
+                      : "bg-base-200 text-base-content/70"
                   }`}
                 >
                   Personal
@@ -965,7 +968,7 @@ export default function StudyPage() {
                         <h3 className="font-medium">{day}</h3>
                         <button
                           onClick={() => openNewEntry(index)}
-                          className="rounded-lg p-1.5 text-gray-500 hover:bg-white/[0.06] hover:text-violet-300"
+                          className="rounded-lg p-1.5 text-base-content/60 hover:bg-base-300 hover:text-primary"
                           aria-label={`Add entry on ${day}`}
                         >
                           <Plus size={17} />
@@ -973,7 +976,7 @@ export default function StudyPage() {
                       </div>
 
                       {dayEntries.length === 0 ? (
-                        <p className="py-5 text-center text-xs text-gray-600">
+                        <p className="py-5 text-center text-xs text-base-content/60">
                           Nothing scheduled
                         </p>
                       ) : (
@@ -981,17 +984,17 @@ export default function StudyPage() {
                           {dayEntries.map((entry, entryIndex) => (
                             <div
                               key={entry._id || entryIndex}
-                              className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3"
+                              className="rounded-xl border border-base-300 bg-base-200 p-3"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <p className="text-sm font-medium">{entry.title}</p>
-                                  <p className="mt-1 text-xs text-violet-300">
+                                  <p className="mt-1 text-xs text-primary">
                                     {entry.startTime || "Anytime"}
                                     {entry.endTime && ` – ${entry.endTime}`}
                                   </p>
                                   {entry.notes && (
-                                    <p className="mt-1 text-xs text-gray-500">
+                                    <p className="mt-1 text-xs text-base-content/60">
                                       {entry.notes}
                                     </p>
                                   )}
@@ -1025,7 +1028,7 @@ export default function StudyPage() {
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
                     <h2 className="font-semibold">Customize a specific date</h2>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-base-content/60">
                       An override replaces the weekly routine for this date only.
                     </p>
                   </div>
@@ -1057,15 +1060,15 @@ export default function StudyPage() {
                   <span
                     className={`rounded-full px-3 py-1 text-xs ${
                       scheduleSource === "override"
-                        ? "bg-amber-500/10 text-amber-300"
-                        : "bg-emerald-500/10 text-emerald-300"
+                        ? "bg-amber-500/10 text-warning"
+                        : "bg-emerald-500/10 text-success"
                     }`}
                   >
                     {scheduleSource === "override"
                       ? "Date override"
                       : "Weekly schedule"}
                   </span>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-base-content/60">
                     {formatDate(selectedDate)}
                   </span>
                 </div>
@@ -1074,7 +1077,7 @@ export default function StudyPage() {
                   {effectiveEntries.map((entry, index) => (
                     <div
                       key={index}
-                      className="grid gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 sm:grid-cols-[1fr_120px_120px_auto]"
+                      className="grid gap-3 rounded-xl border border-base-300 bg-base-200 p-3 sm:grid-cols-[1fr_120px_120px_auto]"
                     >
                       <input
                         value={entry.title}
@@ -1102,7 +1105,7 @@ export default function StudyPage() {
                       />
                       <button
                         onClick={() => removeEffectiveEntry(index)}
-                        className="rounded-xl px-3 text-gray-500 hover:bg-red-500/10 hover:text-red-300"
+                        className="rounded-xl px-3 text-base-content/60 hover:bg-red-500/10 hover:text-error"
                         aria-label="Remove entry"
                       >
                         <Trash2 size={17} />
@@ -1127,7 +1130,7 @@ export default function StudyPage() {
                     )}
                   </div>
 
-                  <p className="text-xs text-gray-600">
+                  <p className="text-xs text-base-content/60">
                     Saving an empty list creates an empty schedule for this date.
                     Use Restore weekly schedule to remove the override.
                   </p>
@@ -1151,18 +1154,18 @@ export default function StudyPage() {
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className={cardClass}>
-                  <p className="text-xs text-gray-500">Total</p>
+                  <p className="text-xs text-base-content/60">Total</p>
                   <p className="mt-2 text-2xl font-semibold">{assignments.length}</p>
                 </div>
                 <div className={cardClass}>
-                  <p className="text-xs text-gray-500">Pending</p>
-                  <p className="mt-2 text-2xl font-semibold text-amber-300">
+                  <p className="text-xs text-base-content/60">Pending</p>
+                  <p className="mt-2 text-2xl font-semibold text-warning">
                     {pendingAssignments.length}
                   </p>
                 </div>
                 <div className={cardClass}>
-                  <p className="text-xs text-gray-500">Completed</p>
-                  <p className="mt-2 text-2xl font-semibold text-emerald-300">
+                  <p className="text-xs text-base-content/60">Completed</p>
+                  <p className="mt-2 text-2xl font-semibold text-success">
                     {completedAssignments.length}
                   </p>
                 </div>
@@ -1181,7 +1184,7 @@ export default function StudyPage() {
                     className={`rounded-xl px-4 py-2 text-xs transition ${
                       assignmentFilter === value
                         ? "bg-violet-600 text-white"
-                        : "bg-white/[0.05] text-gray-400 hover:bg-white/[0.08]"
+                        : "bg-base-200 text-base-content/70 hover:bg-base-300"
                     }`}
                   >
                     {label}
@@ -1204,7 +1207,7 @@ export default function StudyPage() {
                           className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border ${
                             assignment.status === "completed"
                               ? "border-emerald-500 bg-emerald-500 text-white"
-                              : "border-white/20 text-transparent hover:border-violet-400"
+                              : "border-base-300 text-transparent hover:border-violet-400"
                           }`}
                           aria-label="Toggle completion"
                         >
@@ -1215,18 +1218,18 @@ export default function StudyPage() {
                           <p
                             className={`font-medium ${
                               assignment.status === "completed"
-                                ? "text-gray-500 line-through"
+                                ? "text-base-content/60 line-through"
                                 : ""
                             }`}
                           >
                             {assignment.title}
                           </p>
                           {assignment.description && (
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs text-base-content/60">
                               {assignment.description}
                             </p>
                           )}
-                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-base-content/60">
                             <span>{formatDate(assignment.dueDate || "")}</span>
                             {getCourseName(assignment.courseId) && (
                               <>
@@ -1264,7 +1267,7 @@ export default function StudyPage() {
 
       {/* COURSE MODAL */}
       <Dialog open={courseModal} onOpenChange={setCourseModal}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-white/10 bg-[#111119] text-white sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-base-300 bg-base-100 text-base-content sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingCourse ? "Edit course" : "Add a course"}</DialogTitle>
           </DialogHeader>
@@ -1340,7 +1343,7 @@ export default function StudyPage() {
 
       {/* ASSIGNMENT MODAL */}
       <Dialog open={assignmentModal} onOpenChange={setAssignmentModal}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-white/10 bg-[#111119] text-white sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-base-300 bg-base-100 text-base-content sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingAssignment ? "Edit assignment" : "New assignment"}</DialogTitle>
           </DialogHeader>
@@ -1401,7 +1404,7 @@ export default function StudyPage() {
                 />
               </FormField>
 
-              <FormField label="Priority">assignmentForm
+              <FormField label="Priority">
                 <select
                   value={assignmentForm.priority}
                   onChange={(event) =>
@@ -1429,7 +1432,7 @@ export default function StudyPage() {
 
       {/* ROUTINE ENTRY MODAL */}
       <Dialog open={entryModal} onOpenChange={setEntryModal}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-white/10 bg-[#111119] text-white sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-base-300 bg-base-100 text-base-content sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingEntry ? "Edit routine entry" : "Add routine entry"}</DialogTitle>
           </DialogHeader>
@@ -1532,6 +1535,7 @@ export default function StudyPage() {
         isLoading={confirmLoading}
         variant="danger"
       />
+      </div>
     </div>
   );
 }
@@ -1551,7 +1555,7 @@ function SectionHeader({
     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
       <div>
         <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="mt-1 text-xs text-gray-500">{subtitle}</p>
+        <p className="mt-1 text-xs text-base-content/60">{subtitle}</p>
       </div>
       {action}
     </div>
@@ -1560,9 +1564,9 @@ function SectionHeader({
 
 function PriorityBadge({ priority }: { priority: string }) {
   const styles: Record<string, string> = {
-    low: "bg-blue-500/10 text-blue-300",
-    medium: "bg-amber-500/10 text-amber-300",
-    high: "bg-red-500/10 text-red-300",
+    low: "bg-blue-500/10 text-info",
+    medium: "bg-amber-500/10 text-warning",
+    high: "bg-red-500/10 text-error",
   };
 
   return (
@@ -1587,7 +1591,7 @@ function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="rounded-lg p-2 text-gray-500 transition hover:bg-white/[0.07] hover:text-white"
+      className="rounded-lg p-2 text-base-content/60 transition hover:bg-base-300 hover:text-base-content"
     >
       {children}
     </button>
@@ -1602,8 +1606,8 @@ function ModalActions({
   submitLabel: string;
 }) {
   return (
-    <div className="flex justify-end gap-2 border-t border-white/[0.07] pt-4">
-      <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:bg-white/[0.05]">
+    <div className="flex justify-end gap-2 border-t border-base-300 pt-4">
+      <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2.5 text-sm text-base-content/70 hover:bg-base-200">
         Cancel
       </button>
       <SubmitButton>{submitLabel}</SubmitButton>

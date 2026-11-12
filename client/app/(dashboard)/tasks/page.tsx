@@ -95,16 +95,16 @@ const categories: {
 ];
 
 const priorityStyles: Record<Priority, string> = {
-  low: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  medium: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  high: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+  low: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+  medium: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+  high: "bg-rose-500/10 text-rose-500 border-rose-500/20",
 };
 
 const categoryStyles: Record<Category, string> = {
-  academic: "bg-violet-500/10 text-violet-300",
-  personal: "bg-sky-500/10 text-sky-300",
-  project: "bg-fuchsia-500/10 text-fuchsia-300",
-  other: "bg-slate-500/10 text-slate-300",
+  academic: "bg-violet-500/10 text-violet-500",
+  personal: "bg-sky-500/10 text-sky-500",
+  project: "bg-fuchsia-500/10 text-fuchsia-500",
+  other: "bg-slate-500/10 text-slate-500",
 };
 
 const formatDate = (date: string) => {
@@ -365,421 +365,437 @@ export default function TasksPage() {
   };
 
   return (
-    <div className="min-h-screen space-y-7 bg-[#09090f] p-4 text-white sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-violet-400">
-            <ListTodo size={16} />
-            Personal workspace
-          </div>
+    <div className="min-h-screen bg-base-200 px-4 py-6 text-base-content sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-8">
 
-          <h1 className="text-3xl font-bold tracking-tight">
-            Tasks
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-400">
-            Keep track of everything you need to get done.
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            onClick={loadTasks}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300 transition hover:bg-white/10"
-          >
-            <RefreshCw size={16} />
-            Refresh
-          </button>
-
-          <button
-            onClick={openCreateModal}
-            className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold transition hover:bg-violet-500"
-          >
-            <Plus size={18} />
-            Add task
-          </button>
-        </div>
-      </div>
-
-      {error && !modalOpen && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
-          <span>{error}</span>
-          <button onClick={() => setError("")}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryCard
-          label="Total tasks"
-          value={tasks.length}
-          icon={<Layers size={19} />}
-          color="violet"
-        />
-
-        <SummaryCard
-          label="Pending"
-          value={pendingCount}
-          icon={<Clock3 size={19} />}
-          color="amber"
-        />
-
-        <SummaryCard
-          label="Completed"
-          value={completedCount}
-          icon={<CheckCircle2 size={19} />}
-          color="emerald"
-        />
-
-        <SummaryCard
-          label="Overdue"
-          value={overdueCount}
-          icon={<AlertCircle size={19} />}
-          color="rose"
-        />
-      </div>
-
-      {/* Category filters */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Categories</h2>
-          <span className="text-xs text-slate-500">
-            {tasks.length} tasks
-          </span>
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {categories.map((category) => {
-            const Icon = category.icon;
-            const active = activeCategory === category.value;
-
-            return (
-              <button
-                key={category.value}
-                onClick={() => setActiveCategory(category.value)}
-                className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-3 text-sm transition ${
-                  active
-                    ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
-                    : "border-white/10 bg-[#111119] text-slate-400 hover:bg-white/5"
-                }`}
-              >
-                <Icon size={16} />
-                {category.label}
-
-                {category.value !== "all" && (
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">
-                    {
-                      tasks.filter(
-                        (task) => task.category === category.value
-                      ).length
-                    }
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Task list */}
-      <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#111119]">
-        <div className="space-y-4 border-b border-white/10 p-4 sm:p-5">
+        {/* Header */}
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-lg font-semibold">Your tasks</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Manage your tasks and track your progress.
+            <div className="mb-2 flex items-center gap-2 text-sm text-violet-500">
+              <ListTodo size={16} />
+              Personal workspace
+            </div>
+
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Tasks
+            </h1>
+
+            <p className="mt-2 text-sm text-base-content/60">
+              Keep track of everything you need to get done.
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="relative sm:col-span-2 lg:col-span-1">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
-              />
-
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search tasks..."
-                className="w-full rounded-xl border border-white/10 bg-[#09090f] py-3 pl-10 pr-3 text-sm outline-none transition placeholder:text-slate-600 focus:border-violet-500/50"
-              />
-            </div>
-
-            <select
-              value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(
-                  event.target.value as typeof statusFilter
-                )
-              }
-              className="rounded-xl border border-white/10 bg-[#09090f] px-3 py-3 text-sm text-slate-300 outline-none focus:border-violet-500/50"
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={loadTasks}
+              disabled={loading}
+              className="flex items-center justify-center gap-2 rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-sm text-base-content/70 transition hover:bg-base-300 disabled:opacity-50"
             >
-              <option value="all">All statuses</option>
-              <option value="pending">Pending</option>
-              <option value="completed">Completed</option>
-              <option value="overdue">Overdue</option>
-            </select>
-
-            <select
-              value={priorityFilter}
-              onChange={(event) =>
-                setPriorityFilter(
-                  event.target.value as typeof priorityFilter
-                )
-              }
-              className="rounded-xl border border-white/10 bg-[#09090f] px-3 py-3 text-sm text-slate-300 outline-none focus:border-violet-500/50"
-            >
-              <option value="all">All priorities</option>
-              <option value="high">High priority</option>
-              <option value="medium">Medium priority</option>
-              <option value="low">Low priority</option>
-            </select>
+              <RefreshCw
+                size={16}
+                className={loading ? "animate-spin" : ""}
+              />
+              Refresh
+            </button>
 
             <button
-              onClick={() => {
-                setSearch("");
-                setStatusFilter("all");
-                setPriorityFilter("all");
-                setActiveCategory("all");
-              }}
-              className="rounded-xl border border-white/10 px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5"
+              type="button"
+              onClick={openCreateModal}
+              className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-violet-500"
             >
-              Clear filters
+              <Plus size={18} />
+              Add task
             </button>
           </div>
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center gap-3 py-20 text-sm text-slate-400">
-            <RefreshCw size={18} className="animate-spin" />
-            Loading tasks...
+        {/* Error */}
+        {error && !modalOpen && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">
+            <span>{error}</span>
+            <button onClick={() => setError("")}>
+              <X size={16} />
+            </button>
           </div>
-        ) : filteredTasks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-5 py-20 text-center">
-            <div className="mb-4 rounded-2xl bg-violet-500/10 p-4 text-violet-400">
-              <ListTodo size={28} />
+        )}
+
+        {/* Summary cards */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <SummaryCard
+            label="Total tasks"
+            value={tasks.length}
+            icon={<Layers size={19} />}
+            color="violet"
+          />
+
+          <SummaryCard
+            label="Pending"
+            value={pendingCount}
+            icon={<Clock3 size={19} />}
+            color="amber"
+          />
+
+          <SummaryCard
+            label="Completed"
+            value={completedCount}
+            icon={<CheckCircle2 size={19} />}
+            color="emerald"
+          />
+
+          <SummaryCard
+            label="Overdue"
+            value={overdueCount}
+            icon={<AlertCircle size={19} />}
+            color="rose"
+          />
+        </div>
+
+        {/* Category filters */}
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-semibold">Categories</h2>
+            <span className="text-xs text-base-content/50">
+              {tasks.length} tasks
+            </span>
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {categories.map((category) => {
+              const Icon = category.icon;
+              const active = activeCategory === category.value;
+
+              return (
+                <button
+                  type="button"
+                  key={category.value}
+                  onClick={() => setActiveCategory(category.value)}
+                  className={`flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm transition ${
+                    active
+                      ? "bg-violet-600 text-white"
+                      : "border border-base-300 bg-base-100 text-base-content/60 hover:bg-base-300"
+                  }`}
+                >
+                  <Icon size={16} />
+                  {category.label}
+
+                  {category.value !== "all" && (
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${
+                      active
+                        ? "bg-white/15 text-white"
+                        : "bg-base-300 text-base-content/70"
+                    }`}>
+                      {
+                        tasks.filter(
+                          (task) => task.category === category.value
+                        ).length
+                      }
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Task list */}
+        <section className="overflow-hidden rounded-2xl border border-base-300 bg-base-100">
+          <div className="space-y-4 border-b border-base-300 p-4 sm:p-5">
+            <div>
+              <h2 className="text-lg font-semibold">Your tasks</h2>
+              <p className="mt-1 text-sm text-base-content/50">
+                Manage your tasks and track your progress.
+              </p>
             </div>
 
-            <h3 className="font-semibold">No tasks found</h3>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="relative sm:col-span-2 lg:col-span-1">
+                <Search
+                  size={17}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/40"
+                />
 
-            <p className="mt-2 max-w-sm text-sm text-slate-500">
-              {tasks.length === 0
-                ? "You haven't added any tasks yet. Create your first task to get started."
-                : "Try changing your filters or search for something else."}
-            </p>
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search tasks..."
+                  className="w-full rounded-xl border border-base-300 bg-base-200 py-3 pl-10 pr-3 text-sm text-base-content outline-none transition placeholder:text-base-content/40 focus:border-violet-500/50"
+                />
+              </div>
 
-            {tasks.length === 0 && (
-              <button
-                onClick={openCreateModal}
-                className="mt-5 flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold hover:bg-violet-500"
+              <select
+                value={statusFilter}
+                onChange={(event) =>
+                  setStatusFilter(
+                    event.target.value as typeof statusFilter
+                  )
+                }
+                className="rounded-xl border border-base-300 bg-base-200 px-3 py-3 text-sm text-base-content outline-none focus:border-violet-500/50"
               >
-                <Plus size={17} />
-                Create your first task
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="divide-y divide-white/5">
-            {filteredTasks.map((task) => (
-              <TaskRow
-                key={task._id}
-                task={task}
-                onToggle={() => toggleTaskStatus(task)}
-                onEdit={() => openEditModal(task)}
-                onDelete={() => setTaskToDelete(task)}
-              />
-            ))}
-          </div>
-        )}
+                <option value="all">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="completed">Completed</option>
+                <option value="overdue">Overdue</option>
+              </select>
 
-        {!loading && filteredTasks.length > 0 && (
-          <div className="border-t border-white/10 px-5 py-3 text-xs text-slate-500">
-            Showing {filteredTasks.length} of {tasks.length} tasks
-          </div>
-        )}
-      </section>
-
-      {/* Create / Edit modal */}
-      <Dialog
-        open={modalOpen}
-        onOpenChange={(open) => {
-          if (open) {
-            setModalOpen(true);
-          } else {
-            closeModal();
-          }
-        }}
-      >
-        <DialogContent
-          className="max-h-[90vh] max-w-lg overflow-y-auto border-white/10 bg-[#151520] p-5 sm:p-6"
-          onEscapeKeyDown={(event) => {
-            if (saving) event.preventDefault();
-          }}
-          onPointerDownOutside={(event) => {
-            if (saving) event.preventDefault();
-          }}
-        >
-          <form onSubmit={saveTask} className="space-y-5">
-            <DialogHeader>
-              <DialogTitle className="text-xl font-bold">
-                {editingTask ? "Edit task" : "Create a task"}
-              </DialogTitle>
-              <DialogDescription className="text-slate-500">
-                Add the details of your task.
-              </DialogDescription>
-            </DialogHeader>
-
-            {error && (
-              <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
-                {error}
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">
-                Task title *
-              </label>
-
-              <input
-                required
-                autoFocus
-                value={form.title}
+              <select
+                value={priorityFilter}
                 onChange={(event) =>
-                  setForm({ ...form, title: event.target.value })
+                  setPriorityFilter(
+                    event.target.value as typeof priorityFilter
+                  )
                 }
-                placeholder="What do you need to do?"
-                className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm outline-none focus:border-violet-500/50"
-              />
-            </div>
+                className="rounded-xl border border-base-300 bg-base-200 px-3 py-3 text-sm text-base-content outline-none focus:border-violet-500/50"
+              >
+                <option value="all">All priorities</option>
+                <option value="high">High priority</option>
+                <option value="medium">Medium priority</option>
+                <option value="low">Low priority</option>
+              </select>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">
-                Description
-              </label>
-
-              <textarea
-                rows={3}
-                value={form.description}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    description: event.target.value,
-                  })
-                }
-                placeholder="Add some details..."
-                className="w-full resize-none rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm outline-none focus:border-violet-500/50"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-300">
-                  Category
-                </label>
-
-                <select
-                  value={form.category}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      category: event.target.value as Category,
-                    })
-                  }
-                  className="w-full rounded-xl border border-white/10 bg-[#09090f] px-3 py-3 text-sm text-slate-300 outline-none focus:border-violet-500/50"
-                >
-                  <option value="academic">Academic</option>
-                  <option value="personal">Personal</option>
-                  <option value="project">Project</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-300">
-                  Priority
-                </label>
-
-                <select
-                  value={form.priority}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      priority: event.target.value as Priority,
-                    })
-                  }
-                  className="w-full rounded-xl border border-white/10 bg-[#09090f] px-3 py-3 text-sm text-slate-300 outline-none focus:border-violet-500/50"
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">
-                Due date
-              </label>
-
-              <input
-                type="date"
-                value={form.dueDate}
-                onChange={(event) =>
-                  setForm({ ...form, dueDate: event.target.value })
-                }
-                className="w-full rounded-xl border border-white/10 bg-[#09090f] px-4 py-3 text-sm text-slate-300 outline-none focus:border-violet-500/50"
-              />
-            </div>
-
-            <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={closeModal}
-                disabled={saving}
-                className="rounded-xl border border-white/10 px-5 py-3 text-sm text-slate-300 transition hover:bg-white/5 disabled:opacity-50"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                  setPriorityFilter("all");
+                  setActiveCategory("all");
+                }}
+                className="rounded-xl border border-base-300 px-3 py-3 text-sm text-base-content/60 transition hover:bg-base-200"
               >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold transition hover:bg-violet-500 disabled:opacity-50"
-              >
-                {saving
-                  ? "Saving..."
-                  : editingTask
-                    ? "Save changes"
-                    : "Create task"}
+                Clear filters
               </button>
             </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+          </div>
 
-      {/* Delete confirmation */}
-      <ConfirmDialog
-        open={!!taskToDelete}
-        onOpenChange={(open) => {
-          if (!open && !deleting) setTaskToDelete(null);
-        }}
-        title="Delete this task?"
-        description={
-          taskToDelete
-            ? `Are you sure you want to delete "${taskToDelete.title}"? This action cannot be undone.`
-            : "This action cannot be undone."
-        }
-        confirmText="Delete task"
-        cancelText="Keep task"
-        onConfirm={deleteTask}
-        isLoading={deleting}
-        variant="danger"
-      />
+          {loading ? (
+            <div className="flex items-center justify-center gap-3 py-20 text-sm text-base-content/60">
+              <RefreshCw size={18} className="animate-spin" />
+              Loading tasks...
+            </div>
+          ) : filteredTasks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-5 py-20 text-center">
+              <div className="mb-4 rounded-2xl bg-violet-500/10 p-4 text-violet-500">
+                <ListTodo size={28} />
+              </div>
+
+              <h3 className="font-semibold">No tasks found</h3>
+
+              <p className="mt-2 max-w-sm text-sm text-base-content/50">
+                {tasks.length === 0
+                  ? "You haven't added any tasks yet. Create your first task to get started."
+                  : "Try changing your filters or search for something else."}
+              </p>
+
+              {tasks.length === 0 && (
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="mt-5 flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-500"
+                >
+                  <Plus size={17} />
+                  Create your first task
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="divide-y divide-base-300">
+              {filteredTasks.map((task) => (
+                <TaskRow
+                  key={task._id}
+                  task={task}
+                  onToggle={() => toggleTaskStatus(task)}
+                  onEdit={() => openEditModal(task)}
+                  onDelete={() => setTaskToDelete(task)}
+                />
+              ))}
+            </div>
+          )}
+
+          {!loading && filteredTasks.length > 0 && (
+            <div className="border-t border-base-300 px-5 py-3 text-xs text-base-content/50">
+              Showing {filteredTasks.length} of {tasks.length} tasks
+            </div>
+          )}
+        </section>
+
+        {/* Create / Edit modal */}
+        <Dialog
+          open={modalOpen}
+          onOpenChange={(open) => {
+            if (open) {
+              setModalOpen(true);
+            } else {
+              closeModal();
+            }
+          }}
+        >
+          <DialogContent
+            className="max-h-[90vh] max-w-lg overflow-y-auto border border-base-300 bg-base-100 p-5 text-base-content sm:p-6"
+            onEscapeKeyDown={(event) => {
+              if (saving) event.preventDefault();
+            }}
+            onPointerDownOutside={(event) => {
+              if (saving) event.preventDefault();
+            }}
+          >
+            <form onSubmit={saveTask} className="space-y-5">
+              <DialogHeader>
+                <DialogTitle className="text-xl font-bold">
+                  {editingTask ? "Edit task" : "Create a task"}
+                </DialogTitle>
+                <DialogDescription className="text-base-content/60">
+                  Add the details of your task.
+                </DialogDescription>
+              </DialogHeader>
+
+              {error && (
+                <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-500">
+                  {error}
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-base-content/80">
+                  Task title *
+                </label>
+
+                <input
+                  required
+                  autoFocus
+                  value={form.title}
+                  onChange={(event) =>
+                    setForm({ ...form, title: event.target.value })
+                  }
+                  placeholder="What do you need to do?"
+                  className="w-full rounded-xl border border-base-300 bg-base-200 px-4 py-3 text-sm text-base-content outline-none placeholder:text-base-content/40 focus:border-violet-500/50"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-base-content/80">
+                  Description
+                </label>
+
+                <textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      description: event.target.value,
+                    })
+                  }
+                  placeholder="Add some details..."
+                  className="w-full resize-none rounded-xl border border-base-300 bg-base-200 px-4 py-3 text-sm text-base-content outline-none placeholder:text-base-content/40 focus:border-violet-500/50"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-base-content/80">
+                    Category
+                  </label>
+
+                  <select
+                    value={form.category}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        category: event.target.value as Category,
+                      })
+                    }
+                    className="w-full rounded-xl border border-base-300 bg-base-200 px-3 py-3 text-sm text-base-content outline-none focus:border-violet-500/50"
+                  >
+                    <option value="academic">Academic</option>
+                    <option value="personal">Personal</option>
+                    <option value="project">Project</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-base-content/80">
+                    Priority
+                  </label>
+
+                  <select
+                    value={form.priority}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        priority: event.target.value as Priority,
+                      })
+                    }
+                    className="w-full rounded-xl border border-base-300 bg-base-200 px-3 py-3 text-sm text-base-content outline-none focus:border-violet-500/50"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-base-content/80">
+                  Due date
+                </label>
+
+                <input
+                  type="date"
+                  value={form.dueDate}
+                  onChange={(event) =>
+                    setForm({ ...form, dueDate: event.target.value })
+                  }
+                  className="w-full rounded-xl border border-base-300 bg-base-200 px-4 py-3 text-sm text-base-content outline-none focus:border-violet-500/50"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={saving}
+                  className="rounded-xl border border-base-300 px-5 py-3 text-sm text-base-content/70 transition hover:bg-base-200 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+                >
+                  {saving
+                    ? "Saving..."
+                    : editingTask
+                      ? "Save changes"
+                      : "Create task"}
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete confirmation */}
+        <ConfirmDialog
+          open={!!taskToDelete}
+          onOpenChange={(open) => {
+            if (!open && !deleting) setTaskToDelete(null);
+          }}
+          title="Delete this task?"
+          description={
+            taskToDelete
+              ? `Are you sure you want to delete "${taskToDelete.title}"? This action cannot be undone.`
+              : "This action cannot be undone."
+          }
+          confirmText="Delete task"
+          cancelText="Keep task"
+          onConfirm={deleteTask}
+          isLoading={deleting}
+          variant="danger"
+        />
+      </div>
     </div>
   );
 }
@@ -796,16 +812,16 @@ function SummaryCard({
   color: "violet" | "amber" | "emerald" | "rose";
 }) {
   const styles = {
-    violet: "bg-violet-500/10 text-violet-400",
-    amber: "bg-amber-500/10 text-amber-400",
-    emerald: "bg-emerald-500/10 text-emerald-400",
-    rose: "bg-rose-500/10 text-rose-400",
+    violet: "bg-violet-500/10 text-violet-500",
+    amber: "bg-amber-500/10 text-amber-500",
+    emerald: "bg-emerald-500/10 text-emerald-500",
+    rose: "bg-rose-500/10 text-rose-500",
   };
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#111119] p-4 sm:p-5">
+    <div className="rounded-2xl border border-base-300 bg-base-100 p-4 sm:p-5">
       <div className="flex items-center justify-between">
-        <span className="text-xs text-slate-400 sm:text-sm">
+        <span className="text-xs text-base-content/60 sm:text-sm">
           {label}
         </span>
 
@@ -836,7 +852,7 @@ function TaskRow({
   const courseName = getCourseName(task.courseId);
 
   return (
-    <div className="group flex gap-3 px-4 py-4 transition hover:bg-white/[0.025] sm:items-center sm:px-5">
+    <div className="group flex gap-3 px-4 py-4 transition hover:bg-base-200 sm:items-center sm:px-5">
       <button
         onClick={onToggle}
         title={
@@ -846,8 +862,8 @@ function TaskRow({
         }
         className={`mt-0.5 shrink-0 transition ${
           task.status === "completed"
-            ? "text-emerald-400"
-            : "text-slate-600 hover:text-violet-400"
+            ? "text-emerald-500"
+            : "text-base-content/30 hover:text-violet-500"
         }`}
       >
         {task.status === "completed" ? (
@@ -862,22 +878,22 @@ function TaskRow({
           <h3
             className={`break-words text-sm font-semibold ${
               task.status === "completed"
-                ? "text-slate-500 line-through"
-                : "text-slate-100"
+                ? "text-base-content/40 line-through"
+                : "text-base-content"
             }`}
           >
             {task.title}
           </h3>
 
           {overdue && (
-            <span className="rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-medium text-rose-400">
+            <span className="rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-medium text-rose-500">
               OVERDUE
             </span>
           )}
         </div>
 
         {task.description && (
-          <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+          <p className="mt-1 line-clamp-2 text-xs text-base-content/60">
             {task.description}
           </p>
         )}
@@ -900,14 +916,14 @@ function TaskRow({
           </span>
 
           {courseName && (
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-base-content/60">
               {courseName}
             </span>
           )}
 
           <span
             className={`flex items-center gap-1 text-[11px] ${
-              overdue ? "text-rose-400" : "text-slate-500"
+              overdue ? "text-rose-500" : "text-base-content/60"
             }`}
           >
             <CalendarDays size={12} />
@@ -920,7 +936,7 @@ function TaskRow({
         <button
           onClick={onEdit}
           title="Edit task"
-          className="rounded-lg p-2 text-slate-500 transition hover:bg-violet-500/10 hover:text-violet-400"
+          className="rounded-lg p-2 text-base-content/50 transition hover:bg-violet-500/10 hover:text-violet-500"
         >
           <Pencil size={16} />
         </button>
@@ -928,7 +944,7 @@ function TaskRow({
         <button
           onClick={onDelete}
           title="Delete task"
-          className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-500/10 hover:text-rose-400"
+          className="rounded-lg p-2 text-base-content/50 transition hover:bg-rose-500/10 hover:text-rose-500"
         >
           <Trash2 size={16} />
         </button>
