@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -82,7 +83,7 @@ const filters = [
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const inputClass =
-  "w-full rounded-xl border border-white/10 bg-[#0c0c13] px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-violet-500";
+  "w-full rounded-xl border border-base-300 bg-base-200 px-4 py-3 text-sm text-base-content outline-none transition placeholder:text-base-content/40 focus:border-violet-500";
 
 function dateKey(date: Date) {
   const year = date.getFullYear();
@@ -355,9 +356,11 @@ export default function CalendarPage() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm text-violet-400">Plan your days</p>
-          <h1 className="mt-1 text-3xl font-bold text-white">Calendar</h1>
-          <p className="mt-1 text-sm text-gray-400">
+          <p className="text-sm text-primary">Plan your days</p>
+          <h1 className="mt-1 text-3xl font-bold text-base-content">
+            Calendar
+          </h1>
+          <p className="mt-1 text-sm text-base-content/60">
             Keep track of your schedule, work and important events.
           </p>
         </div>
@@ -379,7 +382,7 @@ export default function CalendarPage() {
             className={`rounded-full px-4 py-2 text-sm transition ${
               activeFilter === filter.value
                 ? "bg-violet-600 text-white"
-                : "border border-white/10 bg-[#111119] text-gray-400 hover:border-violet-500/40 hover:text-white"
+                : "border border-base-300 bg-base-100 text-base-content/60 hover:border-violet-500/40 hover:text-base-content"
             }`}
           >
             {filter.label}
@@ -389,31 +392,33 @@ export default function CalendarPage() {
 
       {/* Calendar + Agenda */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.9fr)]">
-        <section className="rounded-2xl border border-white/10 bg-[#111119] p-4 sm:p-6">
+        <section className="rounded-2xl border border-base-300 bg-base-100 p-4 sm:p-6">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-semibold text-white">{monthLabel}</h2>
-              <p className="mt-1 text-xs text-gray-500">
+              <h2 className="text-xl font-semibold text-base-content">
+                {monthLabel}
+              </h2>
+              <p className="mt-1 text-xs text-base-content/50">
                 Select a day to see its agenda.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={goToToday}
-                className="rounded-lg border border-white/10 px-3 py-2 text-xs text-gray-300 transition hover:bg-white/5"
+                className="rounded-lg border border-base-300 px-3 py-2 text-xs text-base-content/70 transition hover:bg-base-200"
               >
                 Today
               </button>
               <button
                 onClick={() => changeMonth(-1)}
-                className="rounded-lg border border-white/10 p-2 text-gray-300 hover:bg-white/5"
+                className="rounded-lg border border-base-300 p-2 text-base-content/70 transition hover:bg-base-200"
                 aria-label="Previous month"
               >
                 <ChevronLeft size={18} />
               </button>
               <button
                 onClick={() => changeMonth(1)}
-                className="rounded-lg border border-white/10 p-2 text-gray-300 hover:bg-white/5"
+                className="rounded-lg border border-base-300 p-2 text-base-content/70 transition hover:bg-base-200"
                 aria-label="Next month"
               >
                 <ChevronRight size={18} />
@@ -435,7 +440,7 @@ export default function CalendarPage() {
                 {weekdays.map((day) => (
                   <div
                     key={day}
-                    className="py-2 text-center text-xs font-medium text-gray-500"
+                    className="py-2 text-center text-xs font-medium text-base-content/50"
                   >
                     {day}
                   </div>
@@ -457,7 +462,7 @@ export default function CalendarPage() {
                       className={`flex min-h-[76px] flex-col items-center rounded-xl border p-2 transition sm:min-h-[100px] ${
                         isSelected
                           ? "border-violet-500/60 bg-violet-500/10"
-                          : "border-transparent hover:border-white/10 hover:bg-white/[0.03]"
+                          : "border-transparent hover:border-base-300 hover:bg-base-200"
                       } ${!isCurrentMonth ? "opacity-30" : ""}`}
                     >
                       <span
@@ -465,8 +470,8 @@ export default function CalendarPage() {
                           isToday
                             ? "bg-violet-600 font-bold text-white"
                             : isSelected
-                              ? "text-violet-300"
-                              : "text-gray-300"
+                              ? "text-violet-500"
+                              : "text-base-content/70"
                         }`}
                       >
                         {day.getDate()}
@@ -479,13 +484,13 @@ export default function CalendarPage() {
                           />
                         ))}
                         {dayEvents.length > 4 && (
-                          <span className="text-[9px] text-gray-500">
+                          <span className="text-[9px] text-base-content/50">
                             +{dayEvents.length - 4}
                           </span>
                         )}
                       </div>
                       {dayEvents.length > 0 && (
-                        <span className="mt-1 hidden text-[10px] text-gray-500 sm:block">
+                        <span className="mt-1 hidden text-[10px] text-base-content/50 sm:block">
                           {dayEvents.length} event
                           {dayEvents.length !== 1 ? "s" : ""}
                         </span>
@@ -495,7 +500,7 @@ export default function CalendarPage() {
                 })}
               </div>
 
-              <div className="mt-6 flex flex-wrap gap-4 border-t border-white/5 pt-4">
+              <div className="mt-6 flex flex-wrap gap-4 border-t border-base-300 pt-4">
                 {[
                   ["bg-emerald-400", "Study"],
                   ["bg-blue-400", "Work"],
@@ -504,7 +509,7 @@ export default function CalendarPage() {
                 ].map(([color, label]) => (
                   <div
                     key={label}
-                    className="flex items-center gap-2 text-xs text-gray-400"
+                    className="flex items-center gap-2 text-xs text-base-content/60"
                   >
                     <span className={`h-2 w-2 rounded-full ${color}`} />
                     {label}
@@ -516,19 +521,19 @@ export default function CalendarPage() {
         </section>
 
         {/* Agenda */}
-        <section className="rounded-2xl border border-white/10 bg-[#111119] p-5">
+        <section className="rounded-2xl border border-base-300 bg-base-100 p-5">
           <div className="mb-5 flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-violet-400">
+              <p className="text-xs font-medium uppercase tracking-wider text-primary">
                 Daily agenda
               </p>
-              <h2 className="mt-2 text-lg font-semibold text-white">
+              <h2 className="mt-2 text-lg font-semibold text-base-content">
                 {formatDate(selectedDate)}
               </h2>
             </div>
             <button
               onClick={openCreateForm}
-              className="rounded-lg border border-white/10 p-2 text-gray-300 transition hover:border-violet-500/40 hover:text-violet-300"
+              className="rounded-lg border border-base-300 p-2 text-base-content/70 transition hover:border-violet-500/40 hover:text-primary"
               aria-label="Add event"
             >
               <Plus size={18} />
@@ -536,11 +541,11 @@ export default function CalendarPage() {
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-12 text-gray-500">
+            <div className="flex justify-center py-12 text-base-content/50">
               <Loader2 className="animate-spin" size={22} />
             </div>
           ) : loadError ? (
-            <p className="py-8 text-center text-sm text-gray-500">
+            <p className="py-8 text-center text-sm text-base-content/50">
               Calendar events are unavailable.
             </p>
           ) : selectedDayEvents.length === 0 ? (
@@ -551,7 +556,7 @@ export default function CalendarPage() {
               action={
                 <button
                   onClick={openCreateForm}
-                  className="text-sm text-violet-400 hover:text-violet-300"
+                  className="text-sm text-violet-500 hover:text-violet-400"
                 >
                   Add an event
                 </button>
@@ -563,22 +568,25 @@ export default function CalendarPage() {
                 <button
                   key={`${event.source}-${event.date}-${event.id}-${index}`}
                   onClick={() => openEventDetails(event)}
-                  className="flex w-full gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-3 text-left transition hover:border-violet-500/30 hover:bg-white/[0.04]"
+                  className="flex w-full gap-3 rounded-xl border border-base-300 bg-base-200 p-3 text-left transition hover:border-violet-500/30 hover:bg-base-300"
                 >
                   <div
                     className={`mt-1 w-1 shrink-0 self-stretch rounded-full ${getEventColor(event)}`}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-medium text-white">
+                      <p className="truncate text-sm font-medium text-base-content">
                         {event.title}
                       </p>
-                      <ChevronRight size={16} className="shrink-0 text-gray-600" />
+                      <ChevronRight
+                        size={16}
+                        className="shrink-0 text-base-content/40"
+                      />
                     </div>
-                    <p className="mt-1 text-xs capitalize text-gray-500">
+                    <p className="mt-1 text-xs capitalize text-base-content/50">
                       {getSourceLabel(event)}
                     </p>
-                    <p className="mt-2 text-xs text-gray-400">
+                    <p className="mt-2 text-xs text-base-content/60">
                       {event.allDay || (!event.startTime && !event.endTime)
                         ? "All day"
                         : `${event.startTime} – ${event.endTime}`}
@@ -602,7 +610,7 @@ export default function CalendarPage() {
         }}
       >
         <DialogContent
-          className="max-h-[90vh] max-w-lg overflow-y-auto border-white/10 bg-[#15151f]"
+          className="max-h-[90vh] max-w-lg overflow-y-auto border-base-300 bg-base-100 text-base-content"
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();
           }}
@@ -656,7 +664,7 @@ export default function CalendarPage() {
               />
             </FormField>
 
-            <label className="flex cursor-pointer items-center gap-3 text-sm text-gray-300">
+            <label className="flex cursor-pointer items-center gap-3 text-sm text-base-content/80">
               <input
                 type="checkbox"
                 checked={form.allDay}
@@ -733,7 +741,10 @@ export default function CalendarPage() {
             </FormField>
 
             {formError && (
-              <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+              <p
+                role="alert"
+                className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-500"
+              >
                 {formError}
               </p>
             )}
@@ -743,7 +754,7 @@ export default function CalendarPage() {
                 type="button"
                 onClick={() => setFormOpen(false)}
                 disabled={saving}
-                className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-gray-300 transition hover:bg-white/5 disabled:opacity-50"
+                className="rounded-xl border border-base-300 px-4 py-2.5 text-sm text-base-content/70 transition hover:bg-base-200 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -766,7 +777,7 @@ export default function CalendarPage() {
           if (!deleting) setDetailsOpen(open);
         }}
       >
-        <DialogContent className="max-w-md border-white/10 bg-[#15151f]">
+        <DialogContent className="max-w-md border-base-300 bg-base-100 text-base-content">
           {selectedEvent && (
             <>
               <DialogHeader>
@@ -784,11 +795,11 @@ export default function CalendarPage() {
               </DialogHeader>
 
               <div className="space-y-4">
-                <div className="flex items-center gap-3 text-sm text-gray-300">
+                <div className="flex items-center gap-3 text-sm text-base-content/80">
                   <CalendarDays size={17} className="text-violet-400" />
                   {formatDate(selectedEvent.date)}
                 </div>
-                <div className="flex items-center gap-3 text-sm text-gray-300">
+                <div className="flex items-center gap-3 text-sm text-base-content/80">
                   <Clock size={17} className="text-violet-400" />
                   {selectedEvent.allDay ||
                   (!selectedEvent.startTime && !selectedEvent.endTime)
@@ -797,20 +808,20 @@ export default function CalendarPage() {
                 </div>
 
                 {selectedEvent.description && (
-                  <div className="rounded-xl bg-white/[0.03] p-4">
-                    <p className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <div className="rounded-xl bg-base-200 p-4">
+                    <p className="mb-2 text-xs font-medium uppercase tracking-wider text-base-content/50">
                       Description
                     </p>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-300">
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-base-content/80">
                       {selectedEvent.description}
                     </p>
                   </div>
                 )}
 
                 {selectedEvent.status && (
-                  <p className="text-sm text-gray-400">
+                  <p className="text-sm text-base-content/60">
                     Status:{" "}
-                    <span className="capitalize text-gray-200">
+                    <span className="capitalize text-base-content">
                       {selectedEvent.status}
                     </span>
                   </p>
@@ -822,7 +833,7 @@ export default function CalendarPage() {
                   <>
                     <button
                       onClick={() => setDeleteOpen(true)}
-                      className="mr-auto flex items-center gap-2 rounded-xl border border-rose-500/20 px-4 py-2.5 text-sm text-rose-300 transition hover:bg-rose-500/10"
+                      className="mr-auto flex items-center gap-2 rounded-xl border border-rose-500/20 px-4 py-2.5 text-sm text-rose-500 transition hover:bg-rose-500/10"
                     >
                       <Trash2 size={16} />
                       Delete
@@ -836,13 +847,13 @@ export default function CalendarPage() {
                     </button>
                   </>
                 ) : (
-                  <p className="mr-auto text-xs text-gray-500">
+                  <p className="mr-auto text-xs text-base-content/50">
                     Manage this item from its original section.
                   </p>
                 )}
                 <button
                   onClick={() => setDetailsOpen(false)}
-                  className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-gray-300 transition hover:bg-white/5"
+                  className="rounded-xl border border-base-300 px-4 py-2.5 text-sm text-base-content/70 transition hover:bg-base-200"
                 >
                   Close
                 </button>
