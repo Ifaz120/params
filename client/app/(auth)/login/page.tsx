@@ -3,6 +3,8 @@
 import { useAuth } from "@/app/context/AuthContext";
 import { useState } from "react";
 import Link from "next/link";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
+import BackButton from "@/components/auth/BackButton";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -33,6 +35,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [googleError, setGoogleError] = useState("");
 
   const handleLogin = async (
     e: React.FormEvent<HTMLFormElement>
@@ -150,6 +153,8 @@ export default function LoginPage() {
 
           <div className="w-full max-w-md">
 
+            <BackButton />
+
             {/* Mobile logo */}
             <Link href="/" className="lg:hidden flex items-center gap-2 mb-10 w-fit">
               <div className="w-9 h-9 rounded-lg bg-violet-500 flex items-center justify-center">
@@ -175,18 +180,13 @@ export default function LoginPage() {
               </p>
             </div>
 
-            {/* Google sign-in integration comes next */}
-            <button
-              type="button"
-              disabled
-              className="w-full h-12 rounded-xl border border-white/10 bg-white/[0.03] flex items-center justify-center gap-3 text-sm font-medium opacity-60 cursor-not-allowed"
-            >
-              <span className="w-6 h-6 rounded-full bg-white text-gray-900 flex items-center justify-center font-bold text-sm">
-                G
-              </span>
-              Continue with Google
-              <span className="text-xs text-gray-500">(Coming soon)</span>
-            </button>
+            <GoogleAuthButton text="signin_with" onError={setGoogleError} />
+
+            {googleError && (
+              <p role="alert" className="mt-3 text-center text-sm text-red-400">
+                {googleError}
+              </p>
+            )}
 
             <div className="flex items-center gap-4 my-7">
               <div className="h-px flex-1 bg-white/10" />

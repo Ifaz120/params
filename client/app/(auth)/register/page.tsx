@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useState } from "react";
 import Link from "next/link";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
+import BackButton from "@/components/auth/BackButton";
 import { ArrowRight, Eye, EyeOff, Wallet, Sparkles, Check } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 
@@ -13,6 +15,7 @@ export default function RegisterPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [googleError, setGoogleError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   type RegisterResponse = {
@@ -130,6 +133,8 @@ export default function RegisterPage() {
         {/* Registration form */}
         <section className="flex items-center justify-center px-6 py-12 sm:px-12 lg:px-14">
           <div className="w-full max-w-md">
+            <BackButton />
+
             {/* Mobile logo */}
             <Link
               href="/"
@@ -157,16 +162,13 @@ export default function RegisterPage() {
               </p>
             </div>
 
-            {/* Google button - integration comes next */}
-            <button
-              type="button"
-              className="w-full h-12 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] transition flex items-center justify-center gap-3 text-sm font-medium"
-            >
-              <span className="w-6 h-6 rounded-full bg-white text-gray-900 flex items-center justify-center font-bold text-sm">
-                G
-              </span>
-              Continue with Google
-            </button>
+            <GoogleAuthButton text="signup_with" onError={setGoogleError} />
+
+            {googleError && (
+              <p role="alert" className="mt-3 text-center text-sm text-red-400">
+                {googleError}
+              </p>
+            )}
 
             <div className="flex items-center gap-4 my-7">
               <div className="h-px flex-1 bg-white/10" />
