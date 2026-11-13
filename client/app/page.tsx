@@ -14,13 +14,15 @@ import {
   TrendingUp,
   Clock3,
   Menu,
-  X,Sun,
-Moon,
-
+  X,
   Sparkles,
   ShieldCheck,
   LayoutDashboard,
+  GraduationCap,
+  ListTodo,
+  Flame,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const features = [
   {
@@ -55,6 +57,23 @@ const features = [
     number: "04",
     color: "amber",
   },
+];
+
+const marqueeItems = [
+  { icon: Wallet, label: "Income & expenses" },
+  { icon: GraduationCap, label: "Courses" },
+  { icon: BriefcaseBusiness, label: "Work shifts" },
+  { icon: CalendarDays, label: "Calendar" },
+  { icon: ListTodo, label: "Assignments" },
+  { icon: Clock3, label: "Routines" },
+  { icon: TrendingUp, label: "Earnings" },
+  { icon: Flame, label: "Daily focus" },
+];
+
+const stats = [
+  { value: "4", label: "tools, one workspace" },
+  { value: "1", label: "unified calendar" },
+  { value: "0", label: "tabs to juggle" },
 ];
 
 const steps = [
@@ -127,33 +146,13 @@ function Reveal({
 }
 
 export default function LandingPage() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-
-useEffect(() => {
-  const savedTheme = localStorage.getItem("params-theme");
-
-  const initialTheme =
-    savedTheme === "dark" || savedTheme === "light"
-      ? savedTheme
-      : document.documentElement.getAttribute("data-theme") === "dark"
-        ? "dark"
-        : "light";
-
-  setTheme(initialTheme);
-  document.documentElement.setAttribute("data-theme", initialTheme);
-}, []);
-
-const toggleTheme = () => {
-  const nextTheme = theme === "light" ? "dark" : "light";
-
-  setTheme(nextTheme);
-  document.documentElement.setAttribute("data-theme", nextTheme);
-  localStorage.setItem("params-theme", nextTheme);
-};
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const [currentYear, setCurrentYear] = useState<number | null>(null);
 
   useEffect(() => {
+    // Date is read after mount so the prerendered HTML stays static.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentYear(new Date().getFullYear());
   }, []);
 
@@ -172,9 +171,10 @@ const toggleTheme = () => {
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         aria-hidden="true"
       >
-        <div className="absolute -left-64 top-[-250px] h-[550px] w-[550px] rounded-full bg-violet-600/[0.10] blur-[130px]" />
-        <div className="absolute -right-64 top-[500px] h-[500px] w-[500px] rounded-full bg-purple-600/[0.07] blur-[130px]" />
-        <div className="absolute bottom-[-250px] left-1/3 h-[450px] w-[450px] rounded-full bg-indigo-600/[0.06] blur-[130px]" />
+        <div className="bg-grid absolute inset-x-0 top-0 h-[720px]" />
+        <div className="absolute -left-64 top-[-250px] h-[550px] w-[550px] rounded-full bg-violet-600/20 blur-[130px] dark:bg-violet-600/[0.14]" />
+        <div className="absolute -right-64 top-[420px] h-[500px] w-[500px] rounded-full bg-fuchsia-500/15 blur-[130px] dark:bg-purple-600/[0.10]" />
+        <div className="absolute bottom-[-250px] left-1/3 h-[450px] w-[450px] rounded-full bg-indigo-500/15 blur-[130px] dark:bg-indigo-600/[0.08]" />
       </div>
 
       {/* Navigation */}
@@ -215,6 +215,7 @@ const toggleTheme = () => {
           </div>
 
           <div className="hidden items-center gap-3 sm:flex">
+            <ThemeToggle />
             <Link
               href="/login"
               className="rounded-xl px-4 py-2.5 text-sm font-medium text-base-content/70 transition-colors hover:text-base-content"
@@ -229,19 +230,22 @@ const toggleTheme = () => {
             </Link>
           </div>
 
-          <button
-            type="button"
-            aria-label={
-              mobileMenuOpen
-                ? "Close navigation menu"
-                : "Open navigation menu"
-            }
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((open) => !open)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/80 transition hover:border-violet-500/30 md:hidden"
-          >
-            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle className="sm:hidden" />
+            <button
+              type="button"
+              aria-label={
+                mobileMenuOpen
+                  ? "Close navigation menu"
+                  : "Open navigation menu"
+              }
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/80 transition hover:border-violet-500/30"
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </nav>
 
         {mobileMenuOpen && (
@@ -322,7 +326,7 @@ const toggleTheme = () => {
               className="max-w-2xl text-5xl font-bold leading-[1.12] tracking-tight sm:text-6xl lg:text-[68px]"
             >
               Everything you need.
-              <span className="mt-2 block bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500 bg-clip-text text-transparent">
+              <span className="mt-2 block animate-gradient bg-gradient-to-r from-violet-500 via-fuchsia-500 to-indigo-500 bg-clip-text text-transparent">
                 All in one place.
               </span>
             </motion.h1>
@@ -374,6 +378,23 @@ const toggleTheme = () => {
                 Everything connected
               </span>
             </motion.div>
+
+            <motion.dl
+              variants={fadeUp}
+              transition={heroTransition}
+              className="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-base-300 pt-8"
+            >
+              {stats.map((stat) => (
+                <div key={stat.label}>
+                  <dt className="order-2 mt-1 text-[11px] leading-4 text-base-content/55">
+                    {stat.label}
+                  </dt>
+                  <dd className="text-3xl font-bold tracking-tight">
+                    {stat.value}
+                  </dd>
+                </div>
+              ))}
+            </motion.dl>
           </motion.div>
 
           {/* Dashboard preview */}
@@ -420,7 +441,7 @@ const toggleTheme = () => {
                   </p>
                   <h3 className="mt-2 text-xl font-bold">Good morning!</h3>
                   <p className="mt-1 text-xs text-base-content/50">
-                    Here's what's happening with your day.
+                    Here&apos;s what&apos;s happening with your day.
                   </p>
                 </div>
 
@@ -479,9 +500,46 @@ const toggleTheme = () => {
                 </div>
 
                 <div className="rounded-xl border border-base-300 bg-base-200/50 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">Spending</span>
+                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                      ▲ 12% this week
+                    </span>
+                  </div>
+                  <svg
+                    viewBox="0 0 300 70"
+                    className="mt-3 h-16 w-full"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.35" />
+                        <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M0 52 C25 48 40 20 70 28 S115 58 145 40 S195 10 225 24 S275 36 300 12 L300 70 L0 70 Z"
+                      fill="url(#spark)"
+                    />
+                    <motion.path
+                      d="M0 52 C25 48 40 20 70 28 S115 58 145 40 S195 10 225 24 S275 36 300 12"
+                      fill="none"
+                      stroke="#8b5cf6"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                      initial={shouldReduceMotion ? false : { pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ duration: 1.8, delay: 0.7, ease: "easeOut" }}
+                    />
+                  </svg>
+                </div>
+
+                <div className="rounded-xl border border-base-300 bg-base-200/50 p-4">
                   <div className="mb-4 flex items-center justify-between">
                     <span className="text-sm font-semibold">
-                      Today's schedule
+                      Today&apos;s schedule
                     </span>
                     <CalendarDays size={16} className="text-violet-500" />
                   </div>
@@ -551,6 +609,26 @@ const toggleTheme = () => {
                 </p>
               </div>
             </motion.div>
+
+            <motion.div
+              animate={shouldReduceMotion ? undefined : { y: [0, 8, 0] }}
+              transition={
+                shouldReduceMotion
+                  ? undefined
+                  : { duration: 6, repeat: Infinity, ease: "easeInOut" }
+              }
+              className="absolute -right-4 top-24 hidden items-center gap-3 rounded-xl border border-base-300 bg-base-100/90 p-3.5 shadow-xl backdrop-blur lg:flex"
+            >
+              <div className="rounded-lg bg-violet-500/10 p-2">
+                <CheckCircle2 size={18} className="text-violet-500" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold">Assignment done</p>
+                <p className="mt-0.5 text-[10px] text-base-content/50">
+                  3 more due this week
+                </p>
+              </div>
+            </motion.div>
           </motion.div>
         </div>
 
@@ -573,6 +651,27 @@ const toggleTheme = () => {
           />
         </div>
       </section>
+
+      {/* Marquee */}
+      <div
+        className="relative z-10 overflow-hidden border-y border-base-300 bg-base-100/50 py-5 backdrop-blur-sm [mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent)]"
+        aria-hidden="true"
+      >
+        <div className="animate-marquee flex w-max gap-12 pr-12">
+          {[...marqueeItems, ...marqueeItems].map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <span
+                key={i}
+                className="flex items-center gap-2.5 text-sm font-medium text-base-content/55"
+              >
+                <Icon size={16} className="text-violet-500" />
+                {item.label}
+              </span>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Features */}
       <section
@@ -627,9 +726,10 @@ const toggleTheme = () => {
                       ? undefined
                       : { y: -8, transition: { duration: 0.22 } }
                   }
-                  className="group relative overflow-hidden rounded-2xl border border-base-300 bg-base-100 p-6 transition-colors duration-300 hover:border-violet-500/30 hover:bg-base-200/70"
+                  className="group relative overflow-hidden rounded-2xl border border-base-300 bg-base-100 p-6 transition-colors duration-300 hover:border-violet-500/30 hover:shadow-xl hover:shadow-violet-500/10"
                 >
-                  <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-violet-500/0 blur-3xl transition-colors duration-500 group-hover:bg-violet-500/10" />
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-violet-500/0 to-transparent transition-all duration-500 group-hover:via-violet-500/70" />
+                  <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-violet-500/0 blur-3xl transition-colors duration-500 group-hover:bg-violet-500/15" />
 
                   <div className="relative flex items-center justify-between">
                     <div
@@ -675,7 +775,7 @@ const toggleTheme = () => {
             <h2 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
               Your life is already busy.
               <span className="mt-2 block text-violet-500">
-                Staying organized shouldn't be.
+                Staying organized shouldn&apos;t be.
               </span>
             </h2>
             <p className="mt-6 max-w-xl text-sm leading-8 text-base-content/60 sm:text-base">
@@ -775,7 +875,7 @@ const toggleTheme = () => {
               Simple from the start.
             </h2>
             <p className="mt-5 text-sm leading-7 text-base-content/60 sm:text-base">
-              Getting your everyday life organized doesn't need to be
+              Getting your everyday life organized doesn&apos;t need to be
               complicated.
             </p>
           </Reveal>
