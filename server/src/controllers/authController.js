@@ -48,22 +48,40 @@ const googleLogin = async (req, res) => {
       });
     }
 
-    const user = await User.findOneAndUpdate(
-      { googleId: payload.sub },
-      {
-        $set: {
+    // Google must have verified the email, otherwise anyone could claim
+    // somebody else's address and get linked to their account.
+    if (!payload.email_verified) {
+      return res.status(401).json({
+        success: false,
+        message: "Your Google email address is not verified.",
+      });
+    }
+
+    const email = payload.email.trim().toLowerCase();
+
+    // 1) Returning Google user. We deliberately do NOT overwrite name/picture
+    //    here, so changes made later in Settings are not reverted on login.
+    let user = await User.findOne({ googleId: payload.sub });
+
+    if (!user) {
+      // 2) Same email already registered with a password: link the Google
+      //    identity to that account instead of failing on the unique index.
+      user = await User.findOne({ email });
+
+      if (user) {
+        user.googleId = payload.sub;
+        if (!user.picture && payload.picture) user.picture = payload.picture;
+        await user.save();
+      } else {
+        // 3) Brand new user: sign-up through Google.
+        user = await User.create({
+          googleId: payload.sub,
           name: payload.name,
-          email: payload.email,
-          picture: payload.picture,
-        },
-      },
-      {
-        new: true,
-        upsert: true,
-        runValidators: true,
-        setDefaultsOnInsert: true,
+          email,
+          picture: payload.picture || "",
+        });
       }
-    );
+    }
 
     const token = jwt.sign(
       { userId: user._id },
@@ -121,7 +139,9 @@ const register = async (req, res) => {
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: "An account with this email already exists.",
+        message: existingUser.googleId && !existingUser.password
+          ? "This email is registered with Google. Please continue with Google."
+          : "An account with this email already exists.",
       });
     }
 
@@ -179,10 +199,18 @@ const login = async (req, res) => {
       email: normalizedEmail,
     }).select("+password");
 
-    if (!user || !user.password) {
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
+      });
+    }
+
+    // Account created through Google has no password to compare against.
+    if (!user.password) {
+      return res.status(400).json({
+        success: false,
+        message: "This account uses Google sign-in. Please continue with Google.",
       });
     }
 
