@@ -22,6 +22,22 @@ const setAuthCookie = (res, token) => {
   });
 };
 
+// Signs the login token. "tv" ties it to the user's current session
+// generation so it can be revoked by bumping User.tokenVersion.
+const signToken = (user) =>
+  jwt.sign(
+    { userId: user._id, tv: user.tokenVersion || 0 },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+
+const publicUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  picture: user.picture,
+});
+
 // Google Login
 const googleLogin = async (req, res) => {
   try {
@@ -34,14 +50,32 @@ const googleLogin = async (req, res) => {
       });
     }
 
-    const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
-    });
+    if (typeof credential !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Google credential is required",
+      });
+    }
 
-    const payload = ticket.getPayload();
+    // A bad, expired or wrong-audience token is the caller's problem (401),
+    // not a server failure.
+    let payload;
 
-    if (!payload || !payload.sub || !payload.email || !payload.name) {
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+
+      payload = ticket.getPayload();
+    } catch (error) {
+      return res.status(401).json({
+        success: false,
+        message: "Google sign-in could not be verified. Please try again.",
+      });
+    }
+
+    if (!payload || !payload.sub || !payload.email) {
       return res.status(401).json({
         success: false,
         message: "Invalid Google account",
@@ -58,48 +92,68 @@ const googleLogin = async (req, res) => {
     }
 
     const email = payload.email.trim().toLowerCase();
+    const displayName =
+      (typeof payload.name === "string" && payload.name.trim()) ||
+      email.split("@")[0];
 
     // 1) Returning Google user. We deliberately do NOT overwrite name/picture
     //    here, so changes made later in Settings are not reverted on login.
     let user = await User.findOne({ googleId: payload.sub });
 
     if (!user) {
-      // 2) Same email already registered with a password: link the Google
-      //    identity to that account instead of failing on the unique index.
-      user = await User.findOne({ email });
+      // 2) The email belongs to an account created before Google-only
+      //    sign-in (it still has a password). Google has verified that the
+      //    person signing in controls this mailbox, and password login no
+      //    longer exists, so the old password is useless to anyone else.
+      //    Connect the accounts, delete the stored password, and revoke
+      //    every earlier session so nobody who held the account before
+      //    this moment keeps access.
+      const existing = await User.findOne({ email }).select("+password");
 
-      if (user) {
-        user.googleId = payload.sub;
-        if (!user.picture && payload.picture) user.picture = payload.picture;
-        await user.save();
+      if (existing) {
+        if (existing.googleId && existing.googleId !== payload.sub) {
+          return res.status(409).json({
+            success: false,
+            message:
+              "This email is already connected to a different Google account.",
+          });
+        }
+
+        existing.googleId = payload.sub;
+        existing.password = undefined;
+        existing.tokenVersion = (existing.tokenVersion || 0) + 1;
+        if (!existing.picture && payload.picture) {
+          existing.picture = payload.picture;
+        }
+        await existing.save();
+        user = existing;
       } else {
-        // 3) Brand new user: sign-up through Google.
-        user = await User.create({
-          googleId: payload.sub,
-          name: payload.name,
-          email,
-          picture: payload.picture || "",
-        });
+        // 3) Brand new user: sign-up through Google. Google has verified
+        //    the email, so no separate verification email is needed.
+        try {
+          user = await User.create({
+            googleId: payload.sub,
+            name: displayName,
+            email,
+            picture: payload.picture || "",
+          });
+        } catch (error) {
+          // Two first sign-ins at the same moment: the other one won.
+          if (error.code !== 11000) throw error;
+          user = await User.findOne({ googleId: payload.sub });
+          if (!user) throw error;
+        }
       }
     }
 
-    const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const token = signToken(user);
 
     setAuthCookie(res, token);
 
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        picture: user.picture,
-      },
+      user: publicUser(user),
     });
   } catch (error) {
     console.error("Google login error:", error.message);
@@ -153,11 +207,7 @@ const register = async (req, res) => {
       password: hashedPassword,
     });
 
-    const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const token = signToken(user);
 
     setAuthCookie(res, token);
 
@@ -226,11 +276,7 @@ const login = async (req, res) => {
       });
     }
 
-    const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const token = signToken(user);
 
     setAuthCookie(res, token);
 

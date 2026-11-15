@@ -1,6 +1,7 @@
 
 const mongoose = require("mongoose");
 const Transaction = require("../models/Transaction");
+const WorkShift = require("../models/WorkShift");
 
 // Create transaction
 const createTransaction = async (req, res) => {
@@ -118,6 +119,29 @@ const getBalanceSummary = async (req, res) => {
 // Delete transaction
 const deleteTransaction = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction id.",
+      });
+    }
+
+    // Earnings created by a completed work shift belong to that shift.
+    // Deleting them here would leave the shift "completed" with no money,
+    // so the user must reopen or delete the shift instead.
+    const linkedShift = await WorkShift.exists({
+      transactionId: req.params.id,
+      userId: req.user.id,
+    });
+
+    if (linkedShift) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "This transaction comes from a completed work shift. Reopen or delete the shift in Work to remove it.",
+      });
+    }
+
     const transaction = await Transaction.findOneAndDelete({
       _id: req.params.id,
       userId: req.user.id,

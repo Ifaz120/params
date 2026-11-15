@@ -3,6 +3,18 @@ const mongoose = require("mongoose");
 const WorkShift = require("../models/WorkShift");
 const Transaction = require("../models/Transaction");
 
+// Reject malformed ids with a clear 400 instead of a server error.
+const rejectInvalidId = (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid work shift id.",
+    });
+    return true;
+  }
+  return false;
+};
+
 // Create a work shift
 const createWorkShift = async (req, res) => {
   try {
@@ -91,6 +103,8 @@ const getWorkShifts = async (req, res) => {
 // Update a scheduled shift
 const updateWorkShift = async (req, res) => {
   try {
+    if (rejectInvalidId(req, res)) return;
+
     const { title, date, durationHours, hourlyRate, notes } = req.body;
 
     const shift = await WorkShift.findOne({
@@ -175,6 +189,8 @@ const updateWorkShift = async (req, res) => {
 
 // Complete a shift and create its income transaction
 const completeWorkShift = async (req, res) => {
+  if (rejectInvalidId(req, res)) return;
+
   const session = await mongoose.startSession();
 
   try {
@@ -240,29 +256,102 @@ const completeWorkShift = async (req, res) => {
   }
 };
 
-// Delete a scheduled shift
-const deleteWorkShift = async (req, res) => {
+// Reopen a completed shift: its earnings are removed from the balance and
+// the shift goes back to "scheduled" so it can be edited or completed again.
+// The transaction removal and the shift update succeed or fail together.
+const reopenWorkShift = async (req, res) => {
+  if (rejectInvalidId(req, res)) return;
+
+  const session = await mongoose.startSession();
+
   try {
-    const shift = await WorkShift.findOne({
-      _id: req.params.id,
-      userId: req.user.id,
+    let reopenedShift;
+
+    await session.withTransaction(async () => {
+      const shift = await WorkShift.findOne({
+        _id: req.params.id,
+        userId: req.user.id,
+      }).session(session);
+
+      if (!shift) {
+        const error = new Error("Work shift not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (shift.status !== "completed") {
+        const error = new Error("Only a completed shift can be reopened.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      // The transaction may already be gone (data from before this was
+      // handled); that is fine, there is simply nothing to remove.
+      if (shift.transactionId) {
+        await Transaction.deleteOne(
+          { _id: shift.transactionId, userId: req.user.id },
+          { session }
+        );
+      }
+
+      shift.status = "scheduled";
+      shift.transactionId = null;
+      shift.completedAt = null;
+
+      await shift.save({ session });
+
+      reopenedShift = shift;
     });
 
-    if (!shift) {
-      return res.status(404).json({
-        success: false,
-        message: "Work shift not found.",
-      });
-    }
+    return res.status(200).json({
+      success: true,
+      message: "Shift reopened and its earnings removed from your balance.",
+      data: reopenedShift,
+    });
+  } catch (error) {
+    console.error("Reopen work shift error:", error);
 
-    if (shift.status === "completed") {
-      return res.status(400).json({
-        success: false,
-        message: "Completed shifts cannot be deleted.",
-      });
-    }
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode
+        ? error.message
+        : "Server error while reopening work shift.",
+    });
+  } finally {
+    await session.endSession();
+  }
+};
 
-    await WorkShift.deleteOne({ _id: shift._id });
+// Delete a shift. If it was completed, its earnings are removed from the
+// balance too, so the balance returns to what it was before the shift.
+// The transaction removal and the shift removal succeed or fail together.
+const deleteWorkShift = async (req, res) => {
+  if (rejectInvalidId(req, res)) return;
+
+  const session = await mongoose.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      const shift = await WorkShift.findOne({
+        _id: req.params.id,
+        userId: req.user.id,
+      }).session(session);
+
+      if (!shift) {
+        const error = new Error("Work shift not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (shift.status === "completed" && shift.transactionId) {
+        await Transaction.deleteOne(
+          { _id: shift.transactionId, userId: req.user.id },
+          { session }
+        );
+      }
+
+      await WorkShift.deleteOne({ _id: shift._id }, { session });
+    });
 
     return res.status(200).json({
       success: true,
@@ -271,10 +360,14 @@ const deleteWorkShift = async (req, res) => {
   } catch (error) {
     console.error("Delete work shift error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
-      message: "Server error while deleting work shift.",
+      message: error.statusCode
+        ? error.message
+        : "Server error while deleting work shift.",
     });
+  } finally {
+    await session.endSession();
   }
 };
 
@@ -283,5 +376,6 @@ module.exports = {
   getWorkShifts,
   updateWorkShift,
   completeWorkShift,
+  reopenWorkShift,
   deleteWorkShift,
 };

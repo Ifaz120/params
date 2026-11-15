@@ -33,6 +33,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+
+    // Bumped to invalidate every login session issued earlier (for example
+    // when a password account is connected to Google). Accounts created
+    // before this field existed are treated as version 0.
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
   },
   { timestamps: true }
 );

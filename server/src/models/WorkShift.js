@@ -60,6 +60,17 @@ const workShiftSchema = new mongoose.Schema(
   }
 );
 
+// A transaction may belong to at most one shift. Only real links are
+// indexed: unlinked shifts store null, which a plain unique index would
+// treat as a duplicate value.
+workShiftSchema.index(
+  { transactionId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { transactionId: { $type: "objectId" } },
+  }
+);
+
 const WorkShift = mongoose.model("WorkShift", workShiftSchema);
 
 module.exports = WorkShift;
