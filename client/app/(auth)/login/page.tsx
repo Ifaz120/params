@@ -1,84 +1,13 @@
 
 "use client";
-import { useAuth } from "@/app/context/AuthContext";
 import { useState } from "react";
 import Link from "next/link";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import BackButton from "@/components/auth/BackButton";
-import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Wallet,
-  Sparkles,
-  Check,
-} from "lucide-react";
-
-import { apiRequest } from "@/lib/api";
-
-type LoginResponse = {
-  success: boolean;
-  message: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    picture: string;
-  };
-};
+import { Wallet, Sparkles, Check } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
-  const { refreshUser } = useAuth();
-
-  const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
   const [googleError, setGoogleError] = useState("");
-
-  const handleLogin = async (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
-    e.preventDefault();
-
-    setError("");
-    setIsSubmitting(true);
-
-    const formData = new FormData(e.currentTarget);
-
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
-
-    try {
-      const response = await apiRequest<LoginResponse>(
-        "/auth/login",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            email,
-            password,
-          }),
-        }
-      );
-
-      await refreshUser();
-      console.log("Logged in user:", response.user);
-
-
-      router.replace("/home");
-      router.refresh();
-
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Login failed. Please try again."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <main className="min-h-screen bg-[#09090f] text-white flex items-center justify-center p-4 sm:p-6">
@@ -176,7 +105,8 @@ export default function LoginPage() {
               </h2>
 
               <p className="text-gray-400 mt-3 text-sm leading-6">
-                Enter your credentials to access your account.
+                Continue with your Google account. If you are new to
+                Params, your account is created automatically.
               </p>
             </div>
 
@@ -188,100 +118,14 @@ export default function LoginPage() {
               </p>
             )}
 
-            <div className="flex items-center gap-4 my-7">
-              <div className="h-px flex-1 bg-white/10" />
-              <span className="text-xs text-gray-500">
-                OR CONTINUE WITH EMAIL
-              </span>
-              <div className="h-px flex-1 bg-white/10" />
-            </div>
+            <p className="mt-6 text-center text-xs leading-5 text-gray-500">
+              We only use your Google account to confirm who you are. We never
+              post anything and never see your Google password.
+            </p>
 
-            <form
-              className="space-y-5"
-              onSubmit={handleLogin}
-            >
-              <div>
-                <label
-                  htmlFor="email"
-                  className="block text-sm font-medium mb-2 text-gray-300"
-                >
-                  Email address
-                </label>
-
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  required
-                  autoComplete="email"
-                  className="w-full h-12 px-4 rounded-xl bg-white/[0.03] border border-white/10 outline-none placeholder:text-gray-600 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15 transition"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label
-                    htmlFor="password"
-                    className="block text-sm font-medium text-gray-300"
-                  >
-                    Password
-                  </label>
-                </div>
-
-                <div className="relative">
-                  <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
-                    required
-                    autoComplete="current-password"
-                    className="w-full h-12 px-4 pr-12 rounded-xl bg-white/[0.03] border border-white/10 outline-none placeholder:text-gray-600 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15 transition"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? (
-                      <EyeOff size={19} />
-                    ) : (
-                      <Eye size={19} />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div
-                  role="alert"
-                  className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3"
-                >
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full h-12 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] transition flex items-center justify-center gap-2 font-medium shadow-lg shadow-violet-600/20"
-              >
-                {isSubmitting ? "Signing in..." : "Sign in"}
-                {!isSubmitting && <ArrowRight size={18} />}
-              </button>
-            </form>
-
-            <p className="text-center text-sm text-gray-400 mt-8">
-              Don't have an account?{" "}
-              <Link
-                href="/register"
-                className="text-violet-400 hover:text-violet-300 font-medium transition"
-              >
-                Create account
-              </Link>
+            <p className="text-center text-xs text-gray-500 mt-8">
+              By continuing, you agree to the Terms of Service and Privacy
+              Policy.
             </p>
 
           </div>

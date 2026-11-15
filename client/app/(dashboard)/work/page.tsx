@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BriefcaseBusiness, CalendarDays, Clock3, Coins, Plus, Pencil, Trash2,
-  CheckCircle2, CircleDollarSign, Search, RefreshCw, CalendarCheck,
+  CheckCircle2, CircleDollarSign, Search, RefreshCw, CalendarCheck, Undo2,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
@@ -39,7 +39,7 @@ type ShiftForm = {
 };
 
 type FilterType = "all" | "scheduled" | "completed";
-type ConfirmAction = "complete" | "delete";
+type ConfirmAction = "complete" | "reopen" | "delete";
 
 const getToday = () => {
   const now = new Date();
@@ -264,12 +264,24 @@ export default function WorkPage() {
             shift.durationHours * shift.hourlyRate
           )} added to your income.`
         );
+      } else if (confirmAction === "reopen") {
+        await apiRequest(`/work-shifts/${shift._id}/reopen`, {
+          method: "PATCH",
+        });
+
+        notify.success(
+          "Shift reopened. Its earnings were removed from your balance."
+        );
       } else {
         await apiRequest(`/work-shifts/${shift._id}`, {
           method: "DELETE",
         });
 
-        notify.success("Work shift deleted successfully.");
+        notify.success(
+          shift.status === "completed"
+            ? "Work shift deleted and its earnings removed from your balance."
+            : "Work shift deleted successfully."
+        );
       }
 
       setConfirmOpen(false);
@@ -282,7 +294,9 @@ export default function WorkPage() {
           ? err.message
           : confirmAction === "complete"
             ? "Failed to complete shift."
-            : "Failed to delete shift."
+            : confirmAction === "reopen"
+              ? "Failed to reopen shift."
+              : "Failed to delete shift."
       );
     } finally {
       setActionLoading(false);
@@ -609,9 +623,31 @@ export default function WorkPage() {
                       </div>
 
                       {isCompleted ? (
-                        <div className="flex items-center gap-2 text-xs text-emerald-500">
-                          <CheckCircle2 size={17} />
-                          Added to balance
+                        <div className="flex items-center gap-2">
+                          <div className="mr-1 flex items-center gap-2 text-xs text-emerald-500">
+                            <CheckCircle2 size={17} />
+                            Added to balance
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => openConfirmation(shift, "reopen")}
+                            title="Reopen shift"
+                            aria-label={`Reopen ${shift.title}`}
+                            className="rounded-lg border border-base-300 p-2.5 text-base-content/60 transition hover:bg-base-300 hover:text-base-content"
+                          >
+                            <Undo2 size={16} />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openConfirmation(shift, "delete")}
+                            title="Delete shift"
+                            aria-label={`Delete ${shift.title}`}
+                            className="rounded-lg border border-base-300 p-2.5 text-base-content/60 transition hover:bg-red-500/10 hover:text-red-500"
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </div>
                       ) : (
                         <div className="flex gap-2">
@@ -832,7 +868,9 @@ export default function WorkPage() {
         title={
           confirmAction === "complete"
             ? "Complete this shift?"
-            : "Delete this shift?"
+            : confirmAction === "reopen"
+              ? "Reopen this shift?"
+              : "Delete this shift?"
         }
         description={
           !selectedShift
@@ -841,10 +879,22 @@ export default function WorkPage() {
               ? `Complete "${selectedShift.title}"? ${formatCurrency(
                   selectedShift.durationHours * selectedShift.hourlyRate
                 )} will be added to your income.`
-              : `Are you sure you want to delete "${selectedShift.title}"? This action cannot be undone.`
+              : confirmAction === "reopen"
+                ? `Reopen "${selectedShift.title}"? ${formatCurrency(
+                    selectedShift.durationHours * selectedShift.hourlyRate
+                  )} will be removed from your income and the shift will be scheduled again.`
+                : selectedShift.status === "completed"
+                  ? `Delete "${selectedShift.title}"? Its ${formatCurrency(
+                      selectedShift.durationHours * selectedShift.hourlyRate
+                    )} earnings will also be removed from your balance. This action cannot be undone.`
+                  : `Are you sure you want to delete "${selectedShift.title}"? This action cannot be undone.`
         }
         confirmText={
-          confirmAction === "complete" ? "Complete Shift" : "Delete Shift"
+          confirmAction === "complete"
+            ? "Complete Shift"
+            : confirmAction === "reopen"
+              ? "Reopen Shift"
+              : "Delete Shift"
         }
         cancelText="Cancel"
         onConfirm={handleConfirmedAction}
