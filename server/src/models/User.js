@@ -34,6 +34,51 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    // ---- Profile preferences (all optional, so accounts created before
+    // these fields existed keep working without any data migration; a
+    // missing field simply reads as the default below).
+
+    // Which picture the app shows: the Google photo, or the user's initials.
+    // Photos cannot be uploaded (storage is limited), see docs.
+    avatar: {
+      type: String,
+      enum: ["photo", "initials"],
+      default: "photo",
+    },
+
+    // ISO 3166-1 alpha-2 code such as "BD". "" means not chosen yet.
+    country: {
+      type: String,
+      default: "",
+    },
+
+    // ISO 4217 code such as "BDT". A display label only: amounts are never converted.
+    currency: {
+      type: String,
+      default: "",
+    },
+
+    // IANA timezone name such as "Asia/Dhaka". Used for display only.
+    timezone: {
+      type: String,
+      default: "",
+    },
+
+    // True only for accounts created after the welcome step existed, until
+    // they continue or skip it. Old accounts never have it, so they never
+    // see the welcome screen (they get a banner instead).
+    needsOnboarding: {
+      type: Boolean,
+      default: false,
+    },
+
+    // Set when country, currency and timezone have all been saved.
+    // Drives the "Complete your profile" banner.
+    profileCompletedAt: {
+      type: Date,
+      default: null,
+    },
+
     // Bumped to invalidate every login session issued earlier (for example
     // when a password account is connected to Google). Accounts created
     // before this field existed are treated as version 0.

@@ -3,17 +3,12 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { OAuth2Client } = require("google-auth-library");
+const { cookieOptions } = require("../config/cookie");
+const { profileFields } = require("../utils/profileFields");
 
 const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID
 );
-
-// Cookie configuration
-const cookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-};
 
 const setAuthCookie = (res, token) => {
   res.cookie("token", token, {
@@ -31,12 +26,7 @@ const signToken = (user) =>
     { expiresIn: "7d" }
   );
 
-const publicUser = (user) => ({
-  id: user._id,
-  name: user.name,
-  email: user.email,
-  picture: user.picture,
-});
+const publicUser = profileFields;
 
 // Google Login
 const googleLogin = async (req, res) => {
@@ -136,6 +126,9 @@ const googleLogin = async (req, res) => {
             name: displayName,
             email,
             picture: payload.picture || "",
+            // Only brand-new accounts see the welcome step. Existing
+            // accounts never get this flag (no migration needed).
+            needsOnboarding: true,
           });
         } catch (error) {
           // Two first sign-ins at the same moment: the other one won.
@@ -314,7 +307,7 @@ const logout = async (req, res) => {
 const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select(
-      "name email picture"
+      "name email picture avatar country currency timezone needsOnboarding profileCompletedAt"
     );
 
     if (!user) {
@@ -326,7 +319,7 @@ const getMe = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      user,
+      user: profileFields(user),
     });
   } catch (error) {
     console.error("Get current user error:", error);

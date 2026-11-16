@@ -2,6 +2,7 @@ const express= require('express');
 
 const {googleLogin , register,login,logout,getMe}= require('../controllers/authController');
 const protect= require('../middleware/authMiddleware');
+const { authFailureLimiter } = require('../middleware/rateLimiters');
 
 const router= express.Router();
 
@@ -19,9 +20,12 @@ const passwordAuthEnabled = (req, res, next) => {
   });
 };
 
-router.post("/google",googleLogin);
-router.post("/register",passwordAuthEnabled,register);
-router.post("/login",passwordAuthEnabled,login);
+// Only the sign-in endpoints get the strict failed-attempt limit. It is
+// NOT applied to /me, because a logged-out visitor legitimately gets a
+// 401 there on every page load and must not be locked out of signing in.
+router.post("/google",authFailureLimiter,googleLogin);
+router.post("/register",passwordAuthEnabled,authFailureLimiter,register);
+router.post("/login",passwordAuthEnabled,authFailureLimiter,login);
 
 //protected routes
 router.post("/logout",protect,logout);

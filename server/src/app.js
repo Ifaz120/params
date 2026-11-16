@@ -5,7 +5,11 @@ const express = require("express");
 
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
+const helmet = require("helmet");
 const morgan = require("morgan");
+
+const { generalLimiter } = require("./middleware/rateLimiters");
+const { notFound, errorHandler } = require("./middleware/errorHandlers");
 
 const authRoutes = require("./routes/authRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
@@ -15,11 +19,26 @@ const studyRoutes = require("./routes/studyRoutes");
 const assignmentRoutes = require("./routes/assignmentRoutes");
 const calendarEventRoutes = require("./routes/calendarEventRoutes");
 const calendarRoutes = require("./routes/calendarRoutes");
+const accountRoutes = require("./routes/accountRoutes");
 
 const app = express();
 
-// Logging (kept quiet while running tests)
-if (process.env.NODE_ENV !== "test") {
+// On Render, the app sits behind exactly one proxy, so the real visitor IP
+// is in X-Forwarded-For. Trusting it (only in production) lets the rate
+// limiter tell users apart. Everywhere else the header is ignored, so it
+// cannot be faked to dodge the limit.
+if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
+// Security headers (also removes the X-Powered-By header)
+app.use(helmet());
+
+// Logging (kept quiet while running tests). "tiny" in production does not
+// log IP addresses or browser details.
+if (process.env.NODE_ENV === "production") {
+    app.use(morgan("tiny"));
+} else if (process.env.NODE_ENV !== "test") {
     app.use(morgan("dev"));
 }
 
@@ -33,6 +52,10 @@ app.use(cors({
     origin: allowedOrigins,
     credentials: true,
 }));
+
+// Rate limiting comes right after CORS and before any real work, so
+// blocked requests cost almost nothing.
+app.use(generalLimiter);
 
 // Middleware
 app.use(express.json());
@@ -61,5 +84,10 @@ app.use("/api/study", protect, studyRoutes);
 app.use("/api/assignments", protect, assignmentRoutes);
 app.use("/api/calendar-events", protect, calendarEventRoutes);
 app.use("/api/calendar", protect, calendarRoutes);
+app.use("/api/account", protect, accountRoutes);
+
+// Must stay last: unknown routes, then any error thrown above.
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;

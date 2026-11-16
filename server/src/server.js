@@ -4,6 +4,11 @@
 // environment variables when they are first loaded.
 require("dotenv").config();
 
+const { validateEnv } = require("./config/env");
+
+// Stop immediately, with a clear message, if required settings are missing.
+validateEnv();
+
 const app = require("./app");
 const connectDB = require("./config/db");
 
