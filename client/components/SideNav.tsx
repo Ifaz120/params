@@ -1,10 +1,13 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "@/app/context/ThemeContext";
+import { useAuth } from "@/app/context/AuthContext";
+import Avatar from "@/components/Avatar";
+import ProfileBanner from "@/components/ProfileBanner";
 import {
   LayoutDashboard,
   Wallet,
@@ -41,12 +44,6 @@ const secondaryNavigation = [
   { name: "Help & Support", href: "/help", icon: CircleHelp },
 ];
 
-type User = {
-  name: string;
-  email: string;
-  picture?: string;
-};
-
 export default function SideNav({
   children,
 }: {
@@ -60,33 +57,9 @@ export default function SideNav({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const response = await apiRequest<{
-          success: boolean;
-          user: User;
-        }>("/auth/me");
-
-        setUser(response.user);
-      } catch (error) {
-        console.error("Failed to fetch user profile:", error);
-      }
-    };
-
-    fetchUser();
-  }, []);
-
-  const userInitials = user?.name
-    ? user.name
-        .split(" ")
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-    : "U";
+  // The signed-in user comes from the shared AuthContext, so a change made
+  // in Settings (name, picture style) shows up here immediately.
+  const { user } = useAuth();
 
   const handleLogout = async () => {
     try {
@@ -283,24 +256,17 @@ export default function SideNav({
             isDark ? "border-white/10" : "border-violet-200"
           }`}
         >
-          <div
-            className={`mb-3 flex items-center gap-3 rounded-xl border p-3 ${
+          <Link
+            href="/settings"
+            onClick={closeMobileMenu}
+            aria-label="Open your profile and settings"
+            className={`mb-3 flex items-center gap-3 rounded-xl border p-3 transition ${
               isDark
-                ? "border-violet-300/15 bg-white/[0.05]"
-                : "border-violet-200 bg-white"
+                ? "border-violet-300/15 bg-white/[0.05] hover:bg-white/[0.09]"
+                : "border-violet-200 bg-white hover:bg-violet-50"
             }`}
           >
-            {user?.picture ? (
-              <img
-                src={user.picture}
-                alt={user.name}
-                className="h-10 w-10 shrink-0 rounded-full object-cover"
-              />
-            ) : (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-400 to-purple-700 text-sm font-bold text-white">
-                {userInitials}
-              </div>
-            )}
+            <Avatar user={user} />
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">
@@ -313,7 +279,7 @@ export default function SideNav({
             </div>
 
             <ChevronRight size={17} className={mutedText} />
-          </div>
+          </Link>
 
           <button
             onClick={handleLogout}
@@ -456,6 +422,7 @@ export default function SideNav({
 
         {/* Page content */}
         <div className="min-h-[calc(100vh-76px)] p-5 sm:p-8">
+          <ProfileBanner />
           {children}
         </div>
       </main>

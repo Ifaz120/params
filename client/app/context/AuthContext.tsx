@@ -10,17 +10,28 @@ import {
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 
-type User = {
+export type User = {
   _id: string;
   name: string;
   email: string;
   picture: string;
+  // Profile preferences. Empty strings mean "not chosen yet".
+  avatar: "photo" | "initials";
+  country: string;
+  currency: string;
+  timezone: string;
+  // True only for brand-new accounts until they continue or skip the welcome step.
+  needsOnboarding: boolean;
+  // Null until country, currency and timezone have all been saved.
+  profileCompletedAt: string | null;
 };
 
 type AuthContextType = {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  // Replace the user in memory, e.g. with the answer of a profile update.
+  setUser: (user: User | null) => void;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
 };
@@ -72,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     isAuthenticated: !!user,
     isLoading,
+    setUser,
     refreshUser,
     logout,
   };
