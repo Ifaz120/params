@@ -2,8 +2,9 @@
 import { toast } from "sonner";
 
 export const notify = {
-  success(message: string) {
-    toast.success(message);
+  // An optional action adds a button to the toast (for example "Undo").
+  success(message: string, action?: { label: string; onClick: () => void }) {
+    toast.success(message, action ? { action } : undefined);
   },
 
   error(message: string) {

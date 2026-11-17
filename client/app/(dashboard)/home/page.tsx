@@ -345,8 +345,8 @@ export default function Home() {
 
   const quickActions = [
     { title: "Transaction", icon: Wallet, href: "/balance", color: "text-violet-500" },
-    { title: "Task", icon: CheckSquare, href: "/tasks", color: "text-amber-500" },
-    { title: "Shift", icon: BriefcaseBusiness, href: "/work", color: "text-blue-500" },
+    { title: "Task", icon: CheckSquare, href: "/tasks?new=1", color: "text-amber-500" },
+    { title: "Shift", icon: BriefcaseBusiness, href: "/work?new=1", color: "text-blue-500" },
     { title: "Event", icon: CalendarDays, href: "/calendar", color: "text-emerald-500" },
   ];
 
