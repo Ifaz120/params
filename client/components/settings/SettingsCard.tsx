@@ -21,14 +21,15 @@ export default function SettingsCard({
 
   return (
     <section
-      className={`rounded-2xl border bg-base-100 p-5 sm:p-6 ${
+      className={`rounded-2xl border bg-base-100 p-4 sm:p-6 ${
         danger ? "border-error/30" : "border-base-300"
       }`}
     >
       <header className="mb-5 flex items-start gap-3">
         <div
+          aria-hidden="true"
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-            danger ? "bg-error/10 text-error" : "bg-violet-500/10 text-violet-500"
+            danger ? "bg-error/10 text-error" : "bg-primary/10 text-primary"
           }`}
         >
           <Icon size={20} />
@@ -37,7 +38,7 @@ export default function SettingsCard({
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-base-content">{title}</h2>
           {description && (
-            <p className="mt-0.5 text-sm text-base-content/60">{description}</p>
+            <p className="mt-0.5 text-sm text-base-content/70">{description}</p>
           )}
         </div>
       </header>
@@ -47,7 +48,7 @@ export default function SettingsCard({
   );
 }
 
-// The "Save changes" button used by the editable cards.
+// The "Save changes" button used by the editable cards. Full width on phones.
 export function SaveButton({
   disabled,
   isLoading,
@@ -59,9 +60,9 @@ export function SaveButton({
     <button
       type="submit"
       disabled={disabled || isLoading}
-      className="inline-flex items-center justify-center rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-base-100 disabled:cursor-not-allowed disabled:opacity-50"
+      className="press inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:[transform:none] sm:w-auto"
     >
-      {isLoading ? "Saving..." : "Save changes"}
+      {isLoading ? "Saving…" : "Save changes"}
     </button>
   );
 }

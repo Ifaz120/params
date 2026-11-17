@@ -13,6 +13,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import SettingsCard from "@/components/settings/SettingsCard";
+import { skipKeyboardFocusOnTouch } from "@/components/ui/dialog-focus";
+import { inputClasses } from "@/components/ui/field-styles";
 import { deleteMyAccount } from "@/lib/account";
 import { ApiError } from "@/lib/api";
 import { notify } from "@/lib/notifications";
@@ -68,7 +70,7 @@ export default function DeleteAccountSection({ user }: { user: User }) {
         description="Permanently remove your account and everything in it."
       >
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <p className="min-w-0 flex-1 basis-64 text-sm text-base-content/65">
+          <p className="min-w-0 flex-1 basis-64 text-sm text-base-content/70">
             This deletes your profile and all your courses, tasks, routines,
             events, shifts and transactions. It cannot be undone. Download your
             data first if you want a copy.
@@ -77,7 +79,7 @@ export default function DeleteAccountSection({ user }: { user: User }) {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-error/40 px-4 py-2.5 text-sm font-medium text-error transition hover:bg-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
+            className="press inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl border border-error/40 px-4 text-sm font-medium text-error hover:bg-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error sm:w-auto"
           >
             Delete my account
           </button>
@@ -88,6 +90,7 @@ export default function DeleteAccountSection({ user }: { user: User }) {
         <DialogContent
           showCloseButton={!deleting}
           className="max-w-md"
+          onOpenAutoFocus={skipKeyboardFocusOnTouch}
           onEscapeKeyDown={(event) => deleting && event.preventDefault()}
           onPointerDownOutside={(event) => deleting && event.preventDefault()}
         >
@@ -100,8 +103,12 @@ export default function DeleteAccountSection({ user }: { user: User }) {
               </DialogDescription>
             </DialogHeader>
 
-            <label htmlFor="delete-confirm" className="text-sm text-gray-300">
-              Type <span className="font-semibold text-white">{user.email}</span> to confirm
+            <label htmlFor="delete-confirm" className="text-sm text-base-content/80">
+              Type{" "}
+              <span className="font-semibold text-base-content [overflow-wrap:anywhere]">
+                {user.email}
+              </span>{" "}
+              to confirm
             </label>
 
             <input
@@ -112,11 +119,11 @@ export default function DeleteAccountSection({ user }: { user: User }) {
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
-              className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-gray-500 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-500/30 disabled:opacity-60"
+              className={`${inputClasses} mt-2 focus:border-error focus:ring-error/20 disabled:opacity-60`}
             />
 
             {error && (
-              <p role="alert" className="mt-3 text-sm text-red-400">
+              <p role="alert" className="mt-3 text-sm text-error">
                 {error}
               </p>
             )}
@@ -126,7 +133,7 @@ export default function DeleteAccountSection({ user }: { user: User }) {
                 type="button"
                 onClick={() => handleOpenChange(false)}
                 disabled={deleting}
-                className="rounded-xl border border-white/10 px-4 py-2 text-sm font-medium text-gray-300 transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:opacity-50"
+                className="press min-h-12 rounded-xl border border-base-300 px-5 text-sm font-medium text-base-content/80 hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -134,9 +141,9 @@ export default function DeleteAccountSection({ user }: { user: User }) {
               <button
                 type="submit"
                 disabled={!matches || deleting}
-                className="rounded-xl bg-red-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:cursor-not-allowed disabled:opacity-40"
+                className="press min-h-12 rounded-xl bg-error px-5 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error focus-visible:ring-offset-2 focus-visible:ring-offset-base-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {deleting ? "Deleting..." : "Delete everything"}
+                {deleting ? "Deleting…" : "Delete everything"}
               </button>
             </DialogFooter>
           </form>

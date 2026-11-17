@@ -11,7 +11,7 @@ import { ApiError } from "@/lib/api";
 import { notify } from "@/lib/notifications";
 
 const rowButton =
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-base-300 px-4 py-2.5 text-sm font-medium text-base-content transition hover:border-violet-500/40 hover:text-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "press inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-base-300 px-4 text-sm font-medium text-base-content hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
 
 function Row({
   title,
@@ -26,7 +26,7 @@ function Row({
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1 basis-64">
         <p className="text-sm font-medium text-base-content">{title}</p>
-        <p className="mt-0.5 text-sm text-base-content/60">{description}</p>
+        <p className="mt-0.5 text-sm text-base-content/70">{description}</p>
       </div>
       {children}
     </div>
@@ -85,8 +85,8 @@ export default function SecuritySection() {
             description="A JSON file with everything you have saved in Params: courses, tasks, routines, events, shifts and transactions."
           >
             <button type="button" onClick={handleExport} disabled={exporting} className={rowButton}>
-              <Download size={16} />
-              {exporting ? "Preparing..." : "Download"}
+              <Download size={16} aria-hidden="true" />
+              {exporting ? "Preparing…" : "Download"}
             </button>
           </Row>
 
@@ -95,7 +95,7 @@ export default function SecuritySection() {
             description="Ends your session everywhere, including this device. Use it if you signed in on a shared or lost device."
           >
             <button type="button" onClick={() => setConfirmOpen(true)} className={rowButton}>
-              <LogOut size={16} />
+              <LogOut size={16} aria-hidden="true" />
               Log out everywhere
             </button>
           </Row>

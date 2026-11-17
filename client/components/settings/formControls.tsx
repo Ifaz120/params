@@ -6,7 +6,7 @@ import type { Option } from "@/lib/profileOptions";
 // tokens (base-*, base-content) so they look right in light and dark mode.
 
 export const controlClass =
-  "w-full rounded-xl border border-base-300 bg-base-100 px-4 py-2.5 text-sm text-base-content placeholder:text-base-content/40 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/30 disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full min-h-12 rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-base text-base-content placeholder:text-base-content/45 transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm";
 
 type FieldProps = {
   label: string;
@@ -30,7 +30,7 @@ export function Field({ label, htmlFor, hint, error, children }: FieldProps) {
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-base-content/55">{hint}</p>
+        <p className="text-xs text-base-content/70">{hint}</p>
       ) : null}
     </div>
   );

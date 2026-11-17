@@ -31,13 +31,13 @@ export default function AppearanceSection() {
               role="radio"
               aria-checked={active}
               onClick={() => setTheme(value)}
-              className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+              className={`press flex min-h-[4.5rem] flex-col items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 active
-                  ? "border-violet-500 bg-violet-500/10 text-violet-500"
-                  : "border-base-300 text-base-content/65 hover:border-violet-500/40 hover:text-base-content"
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-base-300 text-base-content/70 hover:border-primary/40 hover:text-base-content"
               }`}
             >
-              <Icon size={20} />
+              <Icon size={20} aria-hidden="true" />
               {label}
             </button>
           );

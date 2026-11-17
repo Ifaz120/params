@@ -6,6 +6,7 @@ import { useAuth, type User } from "@/app/context/AuthContext";
 import Avatar from "@/components/Avatar";
 import { Field, TextInput } from "@/components/settings/formControls";
 import SettingsCard, { SaveButton } from "@/components/settings/SettingsCard";
+import SegmentedControl from "@/components/ui/segmented-control";
 import { updateProfile, type ProfileUpdate } from "@/lib/account";
 import { ApiError } from "@/lib/api";
 import { notify } from "@/lib/notifications";
@@ -16,7 +17,7 @@ const avatarChoices: { value: User["avatar"]; label: string }[] = [
 ];
 
 // Name and picture style. The email belongs to the Google account, so it is
-// shown but cannot be edited here. Photos cannot be uploaded.
+// not editable here (the account card at the top shows it). Photos cannot be uploaded.
 export default function ProfileSection({ user }: { user: User }) {
   const { setUser } = useAuth();
 
@@ -62,21 +63,6 @@ export default function ProfileSection({ user }: { user: User }) {
       description="How you appear in Params."
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="flex items-center gap-4">
-          <Avatar
-            user={{ name: trimmed || user.name, picture: user.picture, avatar }}
-            sizeClass="h-16 w-16"
-            textClass="text-xl"
-          />
-
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-base-content">{user.email}</p>
-            <p className="mt-0.5 text-xs text-base-content/55">
-              Signed in with Google. Your email is managed there.
-            </p>
-          </div>
-        </div>
-
         <Field label="Name" htmlFor="settings-name" error={error}>
           <TextInput
             id="settings-name"
@@ -90,34 +76,30 @@ export default function ProfileSection({ user }: { user: User }) {
           />
         </Field>
 
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-base-content/80">Picture</legend>
-          <div className="inline-flex rounded-xl border border-base-300 bg-base-200 p-1">
-            {avatarChoices.map((choice) => (
-              <label
-                key={choice.value}
-                className={`cursor-pointer rounded-lg px-4 py-1.5 text-sm font-medium transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-500 ${
-                  avatar === choice.value
-                    ? "bg-violet-600 text-white shadow"
-                    : "text-base-content/65 hover:text-base-content"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="avatar"
-                  value={choice.value}
-                  checked={avatar === choice.value}
-                  onChange={() => setAvatar(choice.value)}
-                  className="sr-only"
-                />
-                {choice.label}
-              </label>
-            ))}
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-base-content/80">Picture</span>
+
+          <div className="flex items-center gap-4">
+            <Avatar
+              user={{ name: trimmed || user.name, picture: user.picture, avatar }}
+              sizeClass="h-12 w-12"
+              textClass="text-base"
+            />
+            <div className="min-w-0 flex-1 sm:max-w-xs">
+              <SegmentedControl
+                label="Picture style"
+                options={avatarChoices}
+                value={avatar}
+                onChange={setAvatar}
+              />
+            </div>
           </div>
-          <p className="mt-2 text-xs text-base-content/55">
-            Params uses your Google photo or your initials. Uploading your own picture is not supported.
+
+          <p className="text-xs text-base-content/70">
+            Params uses your Google photo or your initials. Your email is
+            managed by Google. Uploading your own picture is not supported.
           </p>
-        </fieldset>
+        </div>
 
         <div className="flex justify-end">
           <SaveButton disabled={!changed} isLoading={saving} />
