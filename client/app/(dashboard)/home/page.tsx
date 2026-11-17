@@ -154,8 +154,7 @@ function getEventStyle(source: CalendarEvent["source"]) {
 // Shared look: one surface, one radius, press feedback for touch.
 const surface =
   "rounded-2xl border border-base-300 bg-base-100 dark:bg-base-200";
-const press =
-  "motion-safe:transition-transform motion-safe:duration-150 active:scale-[0.98]";
+const press = "press";
 const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-base-100";
 
@@ -414,7 +413,13 @@ export default function Home() {
           </div>
         ) : nextUp ? (
           <>
-            <p className="text-sm font-medium text-white/80">
+            <p className="flex items-center gap-2 text-sm font-medium text-white/80">
+              {nextUp.span.start <= nowMinutes && (
+                <span className="relative flex size-2" aria-hidden>
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-white/70 motion-reduce:animate-none" />
+                  <span className="relative inline-flex size-2 rounded-full bg-white" />
+                </span>
+              )}
               {nextUp.span.start <= nowMinutes
                 ? "Happening now"
                 : `Next up, ${formatWait(nextUp.span.start - nowMinutes)}`}
@@ -428,6 +433,36 @@ export default function Home() {
               {" · "}
               {getEventStyle(nextUp.event.source).label}
             </p>
+
+            {nextUp.span.start <= nowMinutes && (
+              <div
+                role="progressbar"
+                aria-label="Progress through this event"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.min(
+                  100,
+                  Math.round(
+                    ((nowMinutes - nextUp.span.start) /
+                      (nextUp.span.end - nextUp.span.start)) *
+                      100
+                  )
+                )}
+                className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/20"
+              >
+                <div
+                  className="h-full rounded-full bg-white"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      ((nowMinutes - nextUp.span.start) /
+                        (nextUp.span.end - nextUp.span.start)) *
+                        100
+                    )}%`,
+                  }}
+                />
+              </div>
+            )}
           </>
         ) : todayEvents.length > 0 ? (
           <>

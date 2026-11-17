@@ -19,13 +19,13 @@ export default function ErrorState({
       role="alert"
       className="flex min-h-[240px] w-full flex-col items-center justify-center rounded-2xl border border-red-500/10 bg-red-500/[0.03] px-6 py-10 text-center"
     >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10 text-error">
         <AlertCircle size={24} />
       </div>
 
-      <h3 className="text-base font-semibold text-white">{title}</h3>
+      <h3 className="text-base font-semibold text-base-content">{title}</h3>
 
-      <p className="mt-1 max-w-sm text-sm leading-relaxed text-gray-400">
+      <p className="mt-1 max-w-sm text-sm leading-relaxed text-base-content/60">
         {description}
       </p>
 
@@ -33,7 +33,7 @@ export default function ErrorState({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#111119]"
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-content transition hover:opacity-90 press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100"
         >
           <RefreshCw size={15} />
           {retryText}

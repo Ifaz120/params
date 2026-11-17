@@ -14,13 +14,13 @@ export default function LoadingState({
     <div
       role="status"
       aria-live="polite"
-      className={`flex flex-col items-center justify-center gap-3 text-gray-400 ${
+      className={`flex flex-col items-center justify-center gap-3 text-base-content/60 ${
         fullPage ? "min-h-[60vh]" : "min-h-[200px] w-full"
       }`}
     >
       <Loader2
         size={28}
-        className="animate-spin text-violet-500"
+        className="animate-spin text-primary"
         aria-hidden="true"
       />
 

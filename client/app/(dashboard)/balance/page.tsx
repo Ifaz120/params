@@ -1,23 +1,19 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Wallet,
-  TrendingUp,
-  TrendingDown,
   Plus,
   ArrowDownRight,
   ArrowUpRight,
   Trash2,
   RefreshCw,
-  CalendarDays,
-  Search,
   Receipt,
+  Loader2,
 } from "lucide-react";
 
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
+import { dayKey, formatDayLabel, formatMoney } from "@/lib/format";
 
 import {
   Dialog,
@@ -29,10 +25,12 @@ import {
 } from "@/components/ui/dialog";
 
 import ConfirmDialog from "@/components/ui/confirm-dialog";
-import LoadingState from "@/components/ui/loading-state";
 import EmptyState from "@/components/ui/empty-state";
 import ErrorState from "@/components/ui/error-state";
 import FormField from "@/components/ui/form-field";
+import PageHeader from "@/components/ui/page-header";
+import SearchInput from "@/components/ui/search-input";
+import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
 
 type Summary = {
@@ -41,9 +39,11 @@ type Summary = {
   balance: number;
 };
 
+type TransactionType = "income" | "expense";
+
 type Transaction = {
   _id: string;
-  type: "income" | "expense";
+  type: TransactionType;
   amount: number;
   category: string;
   description: string;
@@ -62,12 +62,18 @@ type TransactionsResponse = {
 };
 
 type TransactionForm = {
-  type: "income" | "expense";
+  type: TransactionType;
   amount: string;
   category: string;
   description: string;
   date: string;
 };
+
+type Filter = "all" | TransactionType;
+
+// The server gives money from a completed work shift this category and
+// refuses to delete it here (409); the shift owns it. See ADR 0003.
+const SHIFT_EARNINGS_CATEGORY = "Work earnings";
 
 const getToday = () => {
   const now = new Date();
@@ -83,15 +89,8 @@ const createInitialForm = (): TransactionForm => ({
   date: getToday(),
 });
 
-const categories = {
-  income: [
-    "Salary",
-    "Freelancing",
-    "Business",
-    "Investment",
-    "Gift",
-    "Other",
-  ],
+const categories: Record<TransactionType, string[]> = {
+  income: ["Salary", "Freelancing", "Business", "Investment", "Gift", "Other"],
   expense: [
     "Food",
     "Transport",
@@ -104,28 +103,17 @@ const categories = {
   ],
 };
 
-const formatTransactionDate = (date: string) => {
-  const dateOnly = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-
-  const parsedDate = dateOnly
-    ? new Date(
-        Number(dateOnly[1]),
-        Number(dateOnly[2]) - 1,
-        Number(dateOnly[3])
-      )
-    : new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) return "Invalid date";
-
-  return parsedDate.toLocaleDateString("en-BD", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-};
+const filterOptions: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "income", label: "Income" },
+  { value: "expense", label: "Expenses" },
+];
 
 const inputClasses =
-  "w-full rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-sm text-base-content outline-none transition placeholder:text-base-content/40 focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "w-full min-h-12 rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-base text-base-content outline-none transition placeholder:text-base-content/45 focus:border-primary focus:ring-2 focus:ring-primary/15 sm:text-sm";
+
+const incomeText = "text-emerald-600 dark:text-emerald-400";
+const expenseText = "text-rose-600 dark:text-rose-400";
 
 export default function BalancePage() {
   const [summary, setSummary] = useState<Summary>({
@@ -148,8 +136,9 @@ export default function BalancePage() {
   const [transactionToDelete, setTransactionToDelete] =
     useState<Transaction | null>(null);
 
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  const [categoryError, setCategoryError] = useState("");
 
   // Fetch summary and transaction history.
   const fetchData = useCallback(async () => {
@@ -183,21 +172,14 @@ export default function BalancePage() {
     void fetchData();
   }, [fetchData]);
 
-  // Currency formatter.
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-BD", {
-      style: "currency",
-      currency: "BDT",
-      maximumFractionDigits: 2,
-    }).format(amount);
-
   // Open transaction modal.
-  const openModal = (type: "income" | "expense") => {
+  const openModal = (type: TransactionType) => {
     setForm({
       ...createInitialForm(),
       type,
     });
 
+    setCategoryError("");
     setModalOpen(true);
   };
 
@@ -208,12 +190,12 @@ export default function BalancePage() {
     const amount = Number(form.amount);
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      notify.error("Please enter a valid amount.");
+      notify.error("Enter an amount greater than 0.");
       return;
     }
 
     if (!form.category.trim()) {
-      notify.error("Please select a category.");
+      setCategoryError("Choose a category.");
       return;
     }
 
@@ -231,12 +213,12 @@ export default function BalancePage() {
       setModalOpen(false);
       setForm(createInitialForm());
 
-      notify.success("Transaction added successfully.");
+      notify.success("Transaction added.");
 
       await fetchData();
     } catch (err) {
       notify.error(
-        err instanceof Error ? err.message : "Failed to add transaction."
+        err instanceof Error ? err.message : "Couldn't add the transaction."
       );
     } finally {
       setSubmitting(false);
@@ -265,12 +247,12 @@ export default function BalancePage() {
       setConfirmOpen(false);
       setTransactionToDelete(null);
 
-      notify.success("Transaction deleted successfully.");
+      notify.success("Transaction deleted.");
 
       await fetchData();
     } catch (err) {
       notify.error(
-        err instanceof Error ? err.message : "Failed to delete transaction."
+        err instanceof Error ? err.message : "Couldn't delete the transaction."
       );
     } finally {
       setDeletingId(null);
@@ -279,11 +261,10 @@ export default function BalancePage() {
 
   // Filter transactions.
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((transaction) => {
-      const matchesType =
-        filter === "all" || transaction.type === filter;
+    const searchText = search.trim().toLowerCase();
 
-      const searchText = search.toLowerCase();
+    return transactions.filter((transaction) => {
+      const matchesType = filter === "all" || transaction.type === filter;
 
       const matchesSearch =
         transaction.category.toLowerCase().includes(searchText) ||
@@ -293,295 +274,289 @@ export default function BalancePage() {
     });
   }, [transactions, filter, search]);
 
-  const statCards = [
-    {
-      title: "Current Balance",
-      amount: summary.balance,
-      icon: Wallet,
-      color: "text-violet-500",
-      bg: "bg-violet-500/10",
-      border: "border-violet-500/20",
-    },
-    {
-      title: "Total Income",
-      amount: summary.income,
-      icon: TrendingUp,
-      color: "text-emerald-500",
-      bg: "bg-emerald-500/10",
-      border: "border-emerald-500/20",
-    },
-    {
-      title: "Total Expenses",
-      amount: summary.expense,
-      icon: TrendingDown,
-      color: "text-rose-500",
-      bg: "bg-rose-500/10",
-      border: "border-rose-500/20",
-    },
-  ];
+  // The server sorts newest first; group neighbours that share a day.
+  const groups = useMemo(() => {
+    const result: { key: string; label: string; items: Transaction[] }[] = [];
+
+    for (const transaction of filteredTransactions) {
+      const key = dayKey(transaction.date);
+      const last = result[result.length - 1];
+
+      if (last && last.key === key) {
+        last.items.push(transaction);
+      } else {
+        result.push({
+          key,
+          label: formatDayLabel(transaction.date),
+          items: [transaction],
+        });
+      }
+    }
+
+    return result;
+  }, [filteredTransactions]);
+
+  const hasFilters = filter !== "all" || search.trim() !== "";
 
   return (
-    <main className="space-y-8 text-base-content">
-      {/* Page heading */}
-      <section className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="mb-2 text-sm font-medium text-primary">
-            FINANCIAL OVERVIEW
-          </p>
-
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Balance
-          </h1>
-
-          <p className="mt-2 text-sm text-base-content/60">
-            Keep track of your income, expenses and financial activity.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={fetchData}
-          disabled={loading}
-          className="flex items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-sm font-medium text-base-content transition hover:border-primary/40 hover:bg-base-200 disabled:opacity-50"
-        >
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-          Refresh
-        </button>
-      </section>
-
-      {/* Loading error */}
-      {loadError && !loading && (
-        <ErrorState
-          title="Couldn't load transactions"
-          description={loadError}
-          onRetry={fetchData}
+    <div className="space-y-5 text-base-content lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      {/* Left column on desktop: heading, balance, actions */}
+      <div className="space-y-5 lg:sticky lg:top-6">
+        <PageHeader
+          title="Balance"
+          actions={
+            <button
+              type="button"
+              onClick={() => void fetchData()}
+              disabled={loading}
+              aria-label="Refresh balance"
+              className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
+            >
+              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+            </button>
+          }
         />
-      )}
 
-      {/* Summary cards */}
-      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {statCards.map((card) => {
-          const Icon = card.icon;
+        {loadError && !loading && (
+          <ErrorState
+            title="Couldn't load your transactions"
+            description={loadError}
+            onRetry={() => void fetchData()}
+          />
+        )}
 
-          return (
-            <div
-              key={card.title}
-              className={`rounded-2xl border ${card.border} bg-base-100 p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md`}
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-base-content/65">
-                  {card.title}
-                </p>
+        {/* The one bold element: current balance with income and expenses inside it */}
+        <section
+          aria-label="Balance summary"
+          className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
+        >
+          <p className="text-sm font-medium text-primary-content/80">
+            Current balance
+          </p>
 
-                <div className={`rounded-xl p-3 ${card.bg}`}>
-                  <Icon size={21} className={card.color} />
-                </div>
-              </div>
+          {loading ? (
+            <div className="mt-2 h-10 w-48 animate-pulse rounded-lg bg-white/20" />
+          ) : (
+            <p className="mt-1 text-[clamp(1.75rem,8.5vw,2.5rem)] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]">
+              {formatMoney(summary.balance)}
+            </p>
+          )}
 
-              <div className="mt-6">
-                {loading ? (
-                  <div className="h-9 w-40 animate-pulse rounded-lg bg-base-300" />
-                ) : (
-                  <h2 className="text-2xl font-bold sm:text-3xl">
-                    {formatCurrency(card.amount)}
-                  </h2>
-                )}
-              </div>
-
-              <p className="mt-3 text-xs text-base-content/50">
-                All-time transaction summary
-              </p>
+          <dl className="mt-5 grid grid-cols-2 gap-3">
+            <div className="min-w-0 rounded-2xl bg-white/15 px-3.5 py-3">
+              <dt className="flex items-center gap-1.5 text-xs font-medium text-primary-content/80">
+                <ArrowDownRight size={14} aria-hidden="true" />
+                Income
+              </dt>
+              <dd className="mt-1 text-base font-semibold leading-snug tabular-nums [overflow-wrap:anywhere]">
+                {loading ? "…" : formatMoney(summary.income)}
+              </dd>
             </div>
-          );
-        })}
-      </section>
 
-      {/* Quick actions */}
-      <section className="rounded-2xl border border-primary/20 bg-gradient-to-r from-violet-500/10 to-primary/5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div>
-            <p className="text-sm font-medium text-primary">
-              QUICK ACTIONS
-            </p>
+            <div className="min-w-0 rounded-2xl bg-white/15 px-3.5 py-3">
+              <dt className="flex items-center gap-1.5 text-xs font-medium text-primary-content/80">
+                <ArrowUpRight size={14} aria-hidden="true" />
+                Expenses
+              </dt>
+              <dd className="mt-1 text-base font-semibold leading-snug tabular-nums [overflow-wrap:anywhere]">
+                {loading ? "…" : formatMoney(summary.expense)}
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-            <h2 className="mt-2 text-xl font-semibold">
-              Manage your money
-            </h2>
+        {/* Actions */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => openModal("income")}
+            className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
+          >
+            <Plus size={18} aria-hidden="true" />
+            Add income
+          </button>
 
-            <p className="mt-1 text-sm text-base-content/60">
-              Record your financial activity whenever you need.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => openModal("income")}
-              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500"
-            >
-              <Plus size={17} />
-              Add Income
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openModal("expense")}
-              className="flex items-center gap-2 rounded-xl bg-rose-500/10 px-5 py-3 text-sm font-semibold text-rose-600 ring-1 ring-rose-500/20 transition hover:bg-rose-500/20 dark:text-rose-400"
-            >
-              <Plus size={17} />
-              Add Expense
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => openModal("expense")}
+            className={`press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-rose-500/10 px-4 text-sm font-semibold ring-1 ring-rose-500/25 transition-colors hover:bg-rose-500/20 ${expenseText}`}
+          >
+            <Plus size={18} aria-hidden="true" />
+            Add expense
+          </button>
         </div>
-      </section>
+      </div>
 
       {/* Transaction history */}
-      <section className="overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-base-300 p-6">
-          <div>
-            <h2 className="text-lg font-semibold">Transaction History</h2>
-            <p className="mt-1 text-sm text-base-content/55">
-              All your recorded income and expenses.
-            </p>
+      <section
+        aria-label="Transactions"
+        className="overflow-hidden rounded-2xl border border-base-300 bg-base-100"
+      >
+        <div className="space-y-3 border-b border-base-300 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-lg font-semibold">Transactions</h2>
+
+            {!loading && !loadError && (
+              <p className="text-sm text-base-content/60" aria-live="polite">
+                {filteredTransactions.length}{" "}
+                {filteredTransactions.length === 1 ? "entry" : "entries"}
+              </p>
+            )}
           </div>
 
-          <span className="rounded-lg bg-primary/10 px-3 py-2 text-xs font-medium text-primary">
-            {filteredTransactions.length} transactions
-          </span>
+          <SegmentedControl
+            label="Filter by type"
+            options={filterOptions}
+            value={filter}
+            onChange={setFilter}
+          />
+
+          <SearchInput
+            label="Search transactions"
+            placeholder="Search category or note"
+            value={search}
+            onChange={setSearch}
+          />
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col gap-3 border-b border-base-300 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
-            {["all", "income", "expense"].map((item) => (
-              <button
-                type="button"
-                key={item}
-                onClick={() => setFilter(item)}
-                className={`rounded-lg px-4 py-2 text-xs font-medium capitalize transition ${
-                  filter === item
-                    ? "bg-primary text-primary-content"
-                    : "bg-base-200 text-base-content/65 hover:bg-base-300 hover:text-base-content"
-                }`}
-              >
-                {item === "all" ? "All Transactions" : item}
-              </button>
+        {loading ? (
+          <ul aria-hidden="true" className="divide-y divide-base-300">
+            {[0, 1, 2, 3].map((item) => (
+              <li key={item} className="flex items-center gap-3 px-4 py-4">
+                <div className="h-11 w-11 animate-pulse rounded-full bg-base-200" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-1/3 animate-pulse rounded bg-base-200" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-base-200" />
+                </div>
+                <div className="h-4 w-20 animate-pulse rounded bg-base-200" />
+              </li>
             ))}
-          </div>
-
-          <div className="flex items-center gap-2 rounded-xl border border-base-300 bg-base-200 px-3 py-2.5 transition focus-within:border-primary sm:w-64">
-            <Search size={16} className="shrink-0 text-base-content/45" />
-
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search transactions..."
-              className="w-full bg-transparent text-xs text-base-content outline-none placeholder:text-base-content/40"
+          </ul>
+        ) : loadError ? (
+          <p className="p-6 text-center text-sm text-base-content/60">
+            Your transactions will show here once they load.
+          </p>
+        ) : filteredTransactions.length === 0 ? (
+          <div className="p-4">
+            <EmptyState
+              icon={<Receipt size={24} />}
+              title={
+                transactions.length === 0
+                  ? "No transactions yet"
+                  : "Nothing matches"
+              }
+              description={
+                transactions.length === 0
+                  ? "Add your first income or expense to start your balance."
+                  : "Change the filter or search to see more."
+              }
+              action={
+                hasFilters && transactions.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilter("all");
+                      setSearch("");
+                    }}
+                    className="press min-h-11 rounded-xl border border-base-300 px-4 text-sm font-medium transition-colors hover:bg-base-200"
+                  >
+                    Clear filters
+                  </button>
+                ) : undefined
+              }
             />
           </div>
-        </div>
+        ) : (
+          <div>
+            {groups.map((group) => (
+              <div key={group.key || "unknown"}>
+                <h3 className="bg-base-200/60 px-4 py-2 text-xs font-semibold text-base-content/60">
+                  {group.label}
+                </h3>
 
-        {/* Transaction list */}
-        <div className="divide-y divide-base-300">
-          {loading ? (
-            <LoadingState message="Loading transactions..." />
-          ) : loadError ? (
-            <div className="p-6 text-center text-sm text-base-content/55">
-              Transaction history is unavailable.
-            </div>
-          ) : filteredTransactions.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                icon={<Receipt size={24} />}
-                title={
-                  transactions.length === 0
-                    ? "No transactions yet"
-                    : "No transactions found"
-                }
-                description={
-                  transactions.length === 0
-                    ? "Your recorded income and expenses will appear here."
-                    : "Try another filter or search term."
-                }
-              />
-            </div>
-          ) : (
-            filteredTransactions.map((transaction) => {
-              const isIncome = transaction.type === "income";
+                <ul className="divide-y divide-base-300">
+                  {group.items.map((transaction) => {
+                    const isIncome = transaction.type === "income";
+                    const isShiftEarning =
+                      transaction.category === SHIFT_EARNINGS_CATEGORY;
+                    const isDeleting = deletingId === transaction._id;
 
-              return (
-                <div
-                  key={transaction._id}
-                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 transition hover:bg-base-200/70"
-                >
-                  <div className="flex min-w-0 items-center gap-4">
-                    <div
-                      className={`rounded-xl p-3 ${
-                        isIncome
-                          ? "bg-emerald-500/10"
-                          : "bg-rose-500/10"
-                      }`}
-                    >
-                      {isIncome ? (
-                        <ArrowDownRight
-                          size={20}
-                          className="text-emerald-500"
-                        />
-                      ) : (
-                        <ArrowUpRight
-                          size={20}
-                          className="text-rose-500"
-                        />
-                      )}
-                    </div>
+                    return (
+                      <li
+                        key={transaction._id}
+                        className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3"
+                      >
+                        <div
+                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                            isIncome ? "bg-emerald-500/10" : "bg-rose-500/10"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isIncome ? (
+                            <ArrowDownRight size={20} className={incomeText} />
+                          ) : (
+                            <ArrowUpRight size={20} className={expenseText} />
+                          )}
+                        </div>
 
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-base-content">
-                        {transaction.category}
-                      </p>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">
+                            {transaction.category}
+                          </p>
+                          <p className="truncate text-sm text-base-content/60">
+                            {transaction.description ||
+                              (isShiftEarning
+                                ? "Completed work shift"
+                                : isIncome
+                                  ? "Income"
+                                  : "Expense")}
+                          </p>
+                        </div>
 
-                      <p className="mt-1 truncate text-xs text-base-content/60">
-                        {transaction.description || transaction.type}
-                      </p>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <p
+                            className={`text-sm font-semibold tabular-nums ${
+                              isIncome ? incomeText : expenseText
+                            }`}
+                          >
+                            <span className="sr-only">
+                              {isIncome ? "Income" : "Expense"}{" "}
+                            </span>
+                            {isIncome ? "+" : "−"}
+                            {formatMoney(transaction.amount)}
+                          </p>
 
-                      <p className="mt-1 flex items-center gap-1 text-xs text-base-content/45">
-                        <CalendarDays size={12} />
-                        {formatTransactionDate(transaction.date)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    <p
-                      className={`whitespace-nowrap text-sm font-semibold ${
-                        isIncome ? "text-emerald-500" : "text-rose-500"
-                      }`}
-                    >
-                      {isIncome ? "+" : "-"}
-                      {formatCurrency(transaction.amount)}
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => openDeleteConfirmation(transaction)}
-                      disabled={deletingId === transaction._id}
-                      aria-label={`Delete ${transaction.category} transaction`}
-                      title="Delete transaction"
-                      className="rounded-lg p-2 text-base-content/40 transition hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-40"
-                    >
-                      {deletingId === transaction._id ? (
-                        <RefreshCw size={16} className="animate-spin" />
-                      ) : (
-                        <Trash2 size={16} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                          {isShiftEarning ? (
+                            // Earnings from a completed shift are removed from Work, not here.
+                            <span
+                              className="w-12 text-center text-xs leading-tight text-base-content/60"
+                            >
+                              From Work
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openDeleteConfirmation(transaction)}
+                              disabled={isDeleting}
+                              aria-label={`Delete ${transaction.category} transaction`}
+                              className="press flex h-11 w-11 items-center justify-center rounded-xl text-base-content/50 transition-colors hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-40"
+                            >
+                              {isDeleting ? (
+                                <Loader2 size={17} className="animate-spin" />
+                              ) : (
+                                <Trash2 size={17} />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Add transaction modal */}
@@ -592,96 +567,87 @@ export default function BalancePage() {
           setModalOpen(open);
         }}
       >
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto border border-base-300 bg-base-100 p-0 text-base-content">
-          <DialogHeader className="border-b border-base-300 p-6">
-            <DialogTitle className="text-xl">
-              Add Transaction
-            </DialogTitle>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-xl">Add transaction</DialogTitle>
 
-            <DialogDescription className="text-xs text-base-content/55">
-              Record a new financial activity.
+            <DialogDescription>
+              Record money you received or spent.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-5 p-6">
-            {/* Transaction type */}
-            <FormField label="Transaction Type" htmlFor="transaction-type">
-              <div
-                id="transaction-type"
-                className="grid grid-cols-2 gap-3"
-              >
-                {(["income", "expense"] as const).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() =>
-                      setForm({ ...form, type, category: "" })
-                    }
-                    className={`rounded-xl border py-3 text-sm font-medium capitalize transition ${
-                      form.type === type
-                        ? type === "income"
-                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                          : "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                        : "border-base-300 bg-base-200 text-base-content/65 hover:bg-base-300"
-                    }`}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
-            </FormField>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <SegmentedControl
+              label="Transaction type"
+              options={[
+                { value: "expense", label: "Expense" },
+                { value: "income", label: "Income" },
+              ]}
+              value={form.type}
+              onChange={(type) => {
+                setForm({ ...form, type, category: "" });
+                setCategoryError("");
+              }}
+              activeClassName={{
+                income: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                expense: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+              }}
+            />
 
-            {/* Amount */}
-            <FormField
-              label="Amount (BDT)"
-              htmlFor="transaction-amount"
-              required
-            >
+            <FormField label="Amount (BDT)" htmlFor="transaction-amount" required>
               <input
                 id="transaction-amount"
                 type="number"
+                inputMode="decimal"
                 min="0.01"
                 step="0.01"
                 required
                 value={form.amount}
-                onChange={(e) =>
-                  setForm({ ...form, amount: e.target.value })
-                }
-                placeholder="Enter amount"
-                className={inputClasses}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                placeholder="0.00"
+                className={`${inputClasses} text-lg font-semibold tabular-nums`}
               />
             </FormField>
 
-            {/* Category */}
             <FormField
               label="Category"
               htmlFor="transaction-category"
               required
+              error={categoryError}
             >
-              <select
+              <div
                 id="transaction-category"
-                required
-                value={form.category}
-                onChange={(e) =>
-                  setForm({ ...form, category: e.target.value })
-                }
-                className={inputClasses}
+                role="radiogroup"
+                aria-label="Category"
+                className="flex flex-wrap gap-2"
               >
-                <option value="">Select category</option>
+                {categories[form.type].map((category) => {
+                  const selected = form.category === category;
 
-                {categories[form.type].map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        setForm({ ...form, category });
+                        setCategoryError("");
+                      }}
+                      className={`press min-h-10 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        selected
+                          ? "border-primary bg-primary text-primary-content"
+                          : "border-base-300 bg-base-100 text-base-content/75 hover:bg-base-200"
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  );
+                })}
+              </div>
             </FormField>
 
-            {/* Description */}
-            <FormField
-              label="Description (optional)"
-              htmlFor="transaction-description"
-            >
+            <FormField label="Note" htmlFor="transaction-description" hint="Optional">
               <input
                 id="transaction-description"
                 type="text"
@@ -689,46 +655,38 @@ export default function BalancePage() {
                 onChange={(e) =>
                   setForm({ ...form, description: e.target.value })
                 }
-                placeholder="What was this transaction for?"
+                placeholder="What was it for?"
                 className={inputClasses}
               />
             </FormField>
 
-            {/* Date */}
-            <FormField
-              label="Transaction Date"
-              htmlFor="transaction-date"
-              required
-            >
+            <FormField label="Date" htmlFor="transaction-date" required>
               <input
                 id="transaction-date"
                 type="date"
                 required
                 value={form.date}
-                onChange={(e) =>
-                  setForm({ ...form, date: e.target.value })
-                }
+                onChange={(e) => setForm({ ...form, date: e.target.value })}
                 className={inputClasses}
               />
             </FormField>
 
-            <DialogFooter className="border-t border-base-300 pt-5">
+            <DialogFooter className="mt-2">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 disabled={submitting}
-                className="rounded-xl border border-base-300 px-4 py-2.5 text-sm font-medium text-base-content/75 transition hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50"
+                className="press min-h-12 rounded-xl border border-base-300 px-5 text-sm font-medium text-base-content/80 transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <SubmitButton
                 isLoading={submitting}
-                loadingText="Saving..."
-                className="flex-1 bg-gradient-to-r from-violet-600 to-purple-600 py-3.5 text-white shadow-lg shadow-violet-900/20 hover:from-violet-500 hover:to-purple-500"
+                loadingText="Saving…"
+                className="min-h-12 flex-1"
               >
-                <Plus size={17} />
-                Save Transaction
+                Save transaction
               </SubmitButton>
             </DialogFooter>
           </form>
@@ -750,15 +708,15 @@ export default function BalancePage() {
         title="Delete transaction?"
         description={
           transactionToDelete
-            ? `Are you sure you want to delete this ${transactionToDelete.type} transaction (${transactionToDelete.category}, ${formatCurrency(transactionToDelete.amount)})? This action cannot be undone.`
-            : "Are you sure you want to delete this transaction?"
+            ? `This removes the ${transactionToDelete.type} "${transactionToDelete.category}" of ${formatMoney(transactionToDelete.amount)}. You can't undo this.`
+            : "This removes the transaction. You can't undo this."
         }
-        confirmText="Delete Transaction"
-        cancelText="Keep Transaction"
+        confirmText="Delete transaction"
+        cancelText="Keep it"
         onConfirm={handleDelete}
         isLoading={deletingId !== null}
         variant="danger"
       />
-    </main>
+    </div>
   );
 }

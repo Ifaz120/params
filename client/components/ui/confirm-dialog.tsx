@@ -79,7 +79,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={() => handleOpenChange(false)}
             disabled={isLoading}
-            className="rounded-xl border border-white/10 px-4 py-2 text-sm font-medium text-gray-300 transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="press min-h-11 rounded-xl border border-base-300 px-4 py-2 text-sm font-medium text-base-content/80 transition hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cancelText}
           </button>
@@ -88,10 +88,10 @@ export default function ConfirmDialog({
             type="button"
             onClick={() => void handleConfirm()}
             disabled={isLoading}
-            className={`rounded-xl px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`press min-h-11 rounded-xl px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
               variant === "danger"
-                ? "bg-red-500 text-white hover:bg-red-600"
-                : "bg-violet-600 text-white hover:bg-violet-700"
+                ? "bg-error text-white hover:opacity-90"
+                : "bg-primary text-primary-content hover:opacity-90"
             }`}
           >
             {isLoading ? "Please wait..." : confirmText}

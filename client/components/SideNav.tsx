@@ -23,7 +23,6 @@ import {
   Sun,
   Moon,
   Sparkles,
-  Menu,
   X,
   ChevronRight,
   Ellipsis,
@@ -111,7 +110,7 @@ export default function SideNav({
     : "bg-gray-50 text-gray-900";
 
   return (
-    <div className={`min-h-screen transition-colors duration-200 ${mainTheme}`}>
+    <div className={`min-h-dvh transition-colors duration-200 ${mainTheme}`}>
 
       {/* Mobile overlay */}
       {mobileOpen && (
@@ -127,7 +126,7 @@ export default function SideNav({
           fixed inset-y-0 left-0 z-50
           flex w-[260px] flex-col
           border-r
-          transition-all duration-300
+          transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
           ${sidebarTheme}
           lg:translate-x-0
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
@@ -262,7 +261,7 @@ export default function SideNav({
 
         {/* Profile section */}
         <div
-          className={`border-t p-4 ${
+          className={`border-t p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] ${
             isDark ? "border-white/10" : "border-violet-200"
           }`}
         >
@@ -312,32 +311,28 @@ export default function SideNav({
       </aside>
 
       {/* Main area */}
-      <main className="min-h-screen lg:pl-[260px]">
+      <main className="min-h-dvh lg:pl-[260px]">
 
         {/* Topbar */}
         <header
           className={`
-            sticky top-0 z-30 flex h-[76px] items-center justify-between
+            sticky top-0 z-30 flex h-14 items-center justify-between sm:h-[76px]
             border-b px-5 backdrop-blur-xl transition-colors duration-200
             sm:px-8 ${topbarTheme}
           `}
         >
           <div className="flex min-w-0 items-center gap-4">
 
-            <button
-              onClick={() => setMobileOpen(true)}
-              className={`
-                rounded-xl border p-2.5 transition lg:hidden
-                ${
-                  isDark
-                    ? "border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/10"
-                    : "border-gray-200 bg-white text-gray-600 hover:bg-violet-50"
-                }
-              `}
-              aria-label="Open navigation"
+            <Link
+              href="/home"
+              aria-label="Params home"
+              className="flex items-center gap-2.5 lg:hidden"
             >
-              <Menu size={20} />
-            </button>
+              <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-400 to-purple-700 shadow-md shadow-violet-600/30">
+                <Sparkles size={18} className="text-white" aria-hidden />
+              </span>
+              <span className="text-lg font-bold tracking-tight">Params</span>
+            </Link>
 
             <div
               className={`
@@ -431,7 +426,7 @@ export default function SideNav({
         </header>
 
         {/* Page content */}
-        <div className="min-h-[calc(100vh-76px)] p-5 sm:p-8">
+        <div className="min-h-[calc(100dvh-56px)] p-5 sm:min-h-[calc(100dvh-76px)] sm:p-8">
           <ProfileBanner />
           {children}
         </div>
@@ -459,15 +454,21 @@ export default function SideNav({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none motion-safe:transition-transform active:scale-95 focus-visible:bg-violet-500/10 ${
+                className={`press flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium outline-none focus-visible:bg-violet-500/10 ${
                   active
                     ? isDark
-                      ? "text-violet-300"
+                      ? "text-violet-200"
                       : "text-violet-700"
                     : mutedText
                 }`}
               >
-                <Icon size={22} strokeWidth={active ? 2.3 : 1.8} aria-hidden />
+                <span
+                  className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
+                    active ? "bg-violet-500/20" : "bg-transparent"
+                  }`}
+                >
+                  <Icon size={22} strokeWidth={active ? 2.3 : 1.8} aria-hidden />
+                </span>
                 {item.name}
               </Link>
             );
@@ -476,15 +477,23 @@ export default function SideNav({
           <button
             onClick={() => setMobileOpen(true)}
             aria-label="More: open the full menu"
-            className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none motion-safe:transition-transform active:scale-95 focus-visible:bg-violet-500/10 ${
+            className={`press flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium outline-none focus-visible:bg-violet-500/10 ${
               tabBar.some((t) => isActive(t.href))
                 ? mutedText
                 : isDark
-                  ? "text-violet-300"
+                  ? "text-violet-200"
                   : "text-violet-700"
             }`}
           >
-            <Ellipsis size={22} aria-hidden />
+            <span
+              className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
+                tabBar.some((t) => isActive(t.href))
+                  ? "bg-transparent"
+                  : "bg-violet-500/20"
+              }`}
+            >
+              <Ellipsis size={22} aria-hidden />
+            </span>
             More
           </button>
         </div>

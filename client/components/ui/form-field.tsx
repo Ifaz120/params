@@ -22,20 +22,20 @@ export default function FormField({
     <div className="flex flex-col gap-2">
       <label
         htmlFor={htmlFor}
-        className="text-sm font-medium text-gray-300"
+        className="text-sm font-medium text-base-content/80"
       >
         {label}
-        {required && <span className="ml-1 text-red-400">*</span>}
+        {required && <span className="ml-1 text-error">*</span>}
       </label>
 
       {children}
 
       {error ? (
-        <p role="alert" className="text-xs text-red-400">
+        <p role="alert" className="text-xs text-error">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-gray-500">{hint}</p>
+        <p className="text-xs text-base-content/55">{hint}</p>
       ) : null}
     </div>
   );

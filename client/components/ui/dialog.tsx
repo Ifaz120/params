@@ -43,7 +43,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         {...props}
-        className={`fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-[#111119] p-6 text-white shadow-2xl outline-none ${className}`}
+        className={`fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-base-300 bg-base-100 p-6 text-base-content shadow-2xl outline-none ${className}`}
       >
         {children}
 
@@ -51,7 +51,7 @@ export function DialogContent({
           <DialogPrimitive.Close
             type="button"
             aria-label="Close dialog"
-            className="absolute right-4 top-4 rounded-lg p-1.5 text-gray-400 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#111119]"
+            className="absolute right-4 top-4 rounded-lg p-1.5 text-base-content/60 transition hover:bg-base-200 hover:text-base-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100"
           >
             <X size={18} />
           </DialogPrimitive.Close>
@@ -82,7 +82,7 @@ export function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       {...props}
-      className={`text-lg font-semibold tracking-tight text-white ${className}`}
+      className={`text-lg font-semibold tracking-tight text-base-content ${className}`}
     />
   );
 }
@@ -95,7 +95,7 @@ export function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       {...props}
-      className={`text-sm leading-relaxed text-gray-400 ${className}`}
+      className={`text-sm leading-relaxed text-base-content/60 ${className}`}
     />
   );
 }
