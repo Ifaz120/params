@@ -2,6 +2,11 @@
 const mongoose = require("mongoose");
 const WorkShift = require("../models/WorkShift");
 const Transaction = require("../models/Transaction");
+const {
+  createWorkShiftSchema,
+  updateWorkShiftSchema,
+} = require("../validation/workShiftSchema");
+const { sendValidationError } = require("../validation/validate");
 
 // Reject malformed ids with a clear 400 instead of a server error.
 const rejectInvalidId = (req, res) => {
@@ -18,48 +23,20 @@ const rejectInvalidId = (req, res) => {
 // Create a work shift
 const createWorkShift = async (req, res) => {
   try {
-    const { title, date, durationHours, hourlyRate, notes } = req.body;
+    const parsed = createWorkShiftSchema.safeParse(req.body ?? {});
 
-    if (!title || !title.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Shift title is required.",
-      });
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
     }
 
-    if (!date || Number.isNaN(new Date(date).getTime())) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a valid shift date.",
-      });
-    }
-
-    if (
-      !Number.isFinite(Number(durationHours)) ||
-      Number(durationHours) <= 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide valid working hours.",
-      });
-    }
-
-    if (
-      !Number.isFinite(Number(hourlyRate)) ||
-      Number(hourlyRate) <= 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a valid hourly rate.",
-      });
-    }
+    const { title, date, durationHours, hourlyRate, notes } = parsed.data;
 
     const shift = await WorkShift.create({
       userId: req.user.id,
       title,
-      date: new Date(date),
-      durationHours: Number(durationHours),
-      hourlyRate: Number(hourlyRate),
+      date,
+      durationHours,
+      hourlyRate,
       notes,
     });
 
@@ -105,7 +82,13 @@ const updateWorkShift = async (req, res) => {
   try {
     if (rejectInvalidId(req, res)) return;
 
-    const { title, date, durationHours, hourlyRate, notes } = req.body;
+    const parsed = updateWorkShiftSchema.safeParse(req.body ?? {});
+
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
+    }
+
+    const { title, date, durationHours, hourlyRate, notes } = parsed.data;
 
     const shift = await WorkShift.findOne({
       _id: req.params.id,
@@ -126,49 +109,11 @@ const updateWorkShift = async (req, res) => {
       });
     }
 
-    if (title !== undefined) {
-      if (typeof title !== "string" || !title.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: "Shift title cannot be empty.",
-        });
-      }
-      shift.title = title.trim();
-    }
-
-    if (date !== undefined) {
-      if (Number.isNaN(new Date(date).getTime())) {
-        return res.status(400).json({
-          success: false,
-          message: "Please provide a valid shift date.",
-        });
-      }
-      shift.date = new Date(date);
-    }
-
-    if (durationHours !== undefined) {
-      if (!Number.isFinite(Number(durationHours)) || Number(durationHours) <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: "Please provide valid working hours.",
-        });
-      }
-      shift.durationHours = Number(durationHours);
-    }
-
-    if (hourlyRate !== undefined) {
-      if (!Number.isFinite(Number(hourlyRate)) || Number(hourlyRate) <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: "Please provide a valid hourly rate.",
-        });
-      }
-      shift.hourlyRate = Number(hourlyRate);
-    }
-
-    if (notes !== undefined) {
-      shift.notes = notes;
-    }
+    if (title !== undefined) shift.title = title;
+    if (date !== undefined) shift.date = date;
+    if (durationHours !== undefined) shift.durationHours = durationHours;
+    if (hourlyRate !== undefined) shift.hourlyRate = hourlyRate;
+    if (notes !== undefined) shift.notes = notes;
 
     await shift.save();
 

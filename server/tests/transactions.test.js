@@ -71,21 +71,121 @@ describe("transactions and balance", () => {
     assert.equal(again.status, 404);
   });
 
-  // ---- Known gaps from the evaluation (todo = reported, not failing).
+  // ---- Input validation (Zod, src/validation/transactionSchema.js).
 
-  it("answers 400 for an invalid date", { todo: "needs Zod validation (roadmap step 5)" }, async () => {
+  it("answers 400 for an invalid date", async () => {
     const { agent } = await registerUser(app, "Tx");
-    const res = await agent
-      .post("/api/transactions")
-      .send({ type: "expense", amount: 5, category: "Food", date: "not-a-date" });
-    assert.equal(res.status, 400);
+    const base = { type: "expense", amount: 5, category: "Food" };
+
+    for (const date of ["not-a-date", "2026-02-30", "2026-13-01", "5", 20260101, "", null]) {
+      const res = await agent.post("/api/transactions").send({ ...base, date });
+      assert.equal(res.status, 400, `expected 400 for date ${JSON.stringify(date)}`);
+    }
+    assert.equal((await agent.get("/api/transactions")).body.count, 0);
   });
 
-  it("answers 400 when the category is not a string", { todo: "needs Zod validation (roadmap step 5)" }, async () => {
+  it("accepts a date-only and a full ISO date", async () => {
     const { agent } = await registerUser(app, "Tx");
+    const base = { type: "expense", amount: 5, category: "Food" };
+
+    const dateOnly = await agent.post("/api/transactions").send({ ...base, date: "2026-03-15" });
+    assert.equal(dateOnly.status, 201);
+    assert.equal(dateOnly.body.data.date, "2026-03-15T00:00:00.000Z");
+
+    const iso = await agent.post("/api/transactions").send({ ...base, date: "2026-03-15T10:30:00.000Z" });
+    assert.equal(iso.status, 201);
+  });
+
+  it("answers 400 when category or description is not a string", async () => {
+    const { agent } = await registerUser(app, "Tx");
+    const base = { type: "expense", amount: 5, category: "Food" };
+
+    for (const body of [
+      { ...base, category: { x: 1 } },
+      { ...base, category: ["Food"] },
+      { ...base, category: 42 },
+      { ...base, description: { x: 1 } },
+      { ...base, description: 42 },
+    ]) {
+      const res = await agent.post("/api/transactions").send(body);
+      assert.equal(res.status, 400, `expected 400 for ${JSON.stringify(body)}`);
+    }
+  });
+
+  it("rejects amounts that are not plain positive money numbers", async () => {
+    const { agent } = await registerUser(app, "Tx");
+    const base = { type: "expense", category: "Food" };
+
+    for (const amount of ["5", "0x10", " 5 ", 12.345, 1_000_000_001, null, true, [5], {}]) {
+      const res = await agent.post("/api/transactions").send({ ...base, amount });
+      assert.equal(res.status, 400, `expected 400 for amount ${JSON.stringify(amount)}`);
+    }
+    // Very large JSON numbers become Infinity or are caught by the maximum.
+    const huge = await agent
+      .post("/api/transactions")
+      .set("Content-Type", "application/json")
+      .send('{"type":"expense","category":"Food","amount":1e999}');
+    assert.equal(huge.status, 400);
+  });
+
+  it("accepts whole amounts, cents and the largest allowed amount", async () => {
+    const { agent } = await registerUser(app, "Tx");
+    const base = { type: "income", category: "Job" };
+
+    for (const amount of [1, 0.01, 12.5, 19.99, 1_000_000_000]) {
+      const res = await agent.post("/api/transactions").send({ ...base, amount });
+      assert.equal(res.status, 201, `expected 201 for amount ${amount}`);
+    }
+  });
+
+  it("rejects over-long text", async () => {
+    const { agent } = await registerUser(app, "Tx");
+    const base = { type: "expense", amount: 5, category: "Food" };
+
+    for (const body of [
+      { ...base, category: "x".repeat(51) },
+      { ...base, description: "x".repeat(201) },
+    ]) {
+      const res = await agent.post("/api/transactions").send(body);
+      assert.equal(res.status, 400, `expected 400 for ${JSON.stringify(body).slice(0, 80)}`);
+    }
+    assert.equal((await agent.get("/api/transactions")).body.count, 0);
+  });
+
+  it("drops fields it does not know, such as _id and userId", async () => {
+    const { agent, user } = await registerUser(app, "Tx");
+    const otherId = "000000000000000000000000";
+
     const res = await agent
       .post("/api/transactions")
-      .send({ type: "expense", amount: 5, category: { x: 1 } });
+      .send({ type: "expense", amount: 5, category: "Food", _id: otherId, userId: otherId, extra: "x" });
+
+    assert.equal(res.status, 201);
+    assert.notEqual(res.body.data._id, otherId);
+    assert.equal(String(res.body.data.userId), String(user.id));
+    assert.equal(res.body.data.extra, undefined);
+  });
+
+  it("trims text and says what is wrong in `message`", async () => {
+    const { agent } = await registerUser(app, "Tx");
+
+    const ok = await agent
+      .post("/api/transactions")
+      .send({ type: "expense", amount: 5, category: "  Food  ", description: "  Lunch  " });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.body.data.category, "Food");
+    assert.equal(ok.body.data.description, "Lunch");
+
+    const bad = await agent.post("/api/transactions").send({ type: "expense", amount: -5, category: "Food" });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.body.success, false);
+    assert.equal(bad.body.message, "Amount must be greater than zero.");
+    assert.equal(bad.body.errors[0].field, "amount");
+  });
+
+  it("answers 400 when the body is missing", async () => {
+    const { agent } = await registerUser(app, "Tx");
+    const res = await agent.post("/api/transactions");
     assert.equal(res.status, 400);
   });
 

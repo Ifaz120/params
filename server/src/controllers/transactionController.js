@@ -2,37 +2,24 @@
 const mongoose = require("mongoose");
 const Transaction = require("../models/Transaction");
 const WorkShift = require("../models/WorkShift");
+const { transactionSchema } = require("../validation/transactionSchema");
+const { sendValidationError } = require("../validation/validate");
 
 // Create transaction
 const createTransaction = async (req, res) => {
   try {
-    const { type, amount, category, description, date } = req.body;
+    const parsed = transactionSchema.safeParse(req.body ?? {});
 
-    if (!["income", "expense"].includes(type)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid transaction type.",
-      });
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
     }
 
-    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a valid amount.",
-      });
-    }
-
-    if (!category || !category.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Category is required.",
-      });
-    }
+    const { type, amount, category, description, date } = parsed.data;
 
     const transaction = await Transaction.create({
       userId: req.user.id,
       type,
-      amount: Number(amount),
+      amount,
       category,
       description,
       date: date || Date.now(),

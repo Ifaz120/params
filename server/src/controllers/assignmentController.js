@@ -2,27 +2,12 @@
 const mongoose = require("mongoose");
 const Assignment = require("../models/Assignment");
 const Course = require("../models/Course");
+const { createTaskSchema, updateTaskSchema } = require("../validation/taskSchema");
+const { sendValidationError } = require("../validation/validate");
 
 const validCategories = ["academic", "personal", "project", "other"];
 const validPriorities = ["low", "medium", "high"];
 const validStatuses = ["pending", "completed"];
-
-const validDateKey = (date) => {
-  if (!date) return true;
-
-  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return false;
-  }
-
-  const [year, month, day] = date.split("-").map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  );
-};
 
 const validateCourse = async (courseId, userId) => {
   if (courseId == null || courseId === "") return true;
@@ -42,42 +27,14 @@ const validateCourse = async (courseId, userId) => {
 // Create an assignment or task
 const createAssignment = async (req, res) => {
   try {
-    const {
-      title,
-      description,
-      category,
-      courseId,
-      dueDate,
-      priority,
-    } = req.body;
+    const parsed = createTaskSchema.safeParse(req.body ?? {});
 
-    if (typeof title !== "string" || !title.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Task title is required.",
-      });
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
     }
 
-    if (category && !validCategories.includes(category)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid task category.",
-      });
-    }
-
-    if (dueDate && !validDateKey(dueDate)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid due date. Use YYYY-MM-DD.",
-      });
-    }
-
-    if (priority && !validPriorities.includes(priority)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid priority.",
-      });
-    }
+    const { title, description, category, courseId, dueDate, priority } =
+      parsed.data;
 
     const courseIsValid = await validateCourse(courseId, req.user.id);
 
@@ -90,7 +47,7 @@ const createAssignment = async (req, res) => {
 
     const assignment = await Assignment.create({
       userId: req.user.id,
-      title: title.trim(),
+      title,
       description: description || "",
       category: category || "academic",
       courseId: courseId || null,
@@ -197,84 +154,13 @@ const updateAssignment = async (req, res) => {
       });
     }
 
-    const allowedFields = [
-      "title",
-      "description",
-      "category",
-      "courseId",
-      "dueDate",
-      "priority",
-      "status",
-    ];
+    const parsed = updateTaskSchema.safeParse(req.body ?? {});
 
-    const updates = {};
-
-    for (const field of allowedFields) {
-      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-        updates[field] = req.body[field];
-      }
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
     }
 
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "No valid fields provided for update.",
-      });
-    }
-
-    if (
-      Object.prototype.hasOwnProperty.call(updates, "title") &&
-      (typeof updates.title !== "string" || !updates.title.trim())
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Task title cannot be empty.",
-      });
-    }
-
-    if (
-      Object.prototype.hasOwnProperty.call(updates, "category") &&
-      !validCategories.includes(updates.category)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid task category.",
-      });
-    }
-
-    if (
-      Object.prototype.hasOwnProperty.call(updates, "dueDate") &&
-      !validDateKey(updates.dueDate)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid due date. Use YYYY-MM-DD.",
-      });
-    }
-
-    if (
-      Object.prototype.hasOwnProperty.call(updates, "priority") &&
-      !validPriorities.includes(updates.priority)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid priority.",
-      });
-    }
-
-    if (
-      Object.prototype.hasOwnProperty.call(updates, "status") &&
-      !validStatuses.includes(updates.status)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid status.",
-      });
-    }
-
-    if (Object.prototype.hasOwnProperty.call(updates, "title")) {
-      updates.title = updates.title.trim();
-    }
+    const updates = parsed.data;
 
     if (Object.prototype.hasOwnProperty.call(updates, "courseId")) {
       const courseIsValid = await validateCourse(

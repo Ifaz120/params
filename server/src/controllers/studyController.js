@@ -4,6 +4,11 @@ const mongoose = require("mongoose");
 const Course = require("../models/Course");
 const Routine = require("../models/Routine");
 const RoutineOverride = require("../models/RoutineOverride");
+const {
+  createCourseSchema,
+  updateCourseSchema,
+} = require("../validation/courseSchema");
+const { sendValidationError } = require("../validation/validate");
 
 // ---------- Helpers ----------
 
@@ -95,17 +100,25 @@ const validDateKey = (date) =>
 
 // ---------- Courses ----------
 
+// Reject malformed ids with a clear 400 instead of a server error.
+const rejectInvalidCourseId = (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    res.status(400).json({ success: false, message: "Invalid course id." });
+    return true;
+  }
+  return false;
+};
+
 // POST /api/study/courses
 const createCourse = async (req, res) => {
   try {
-    const { name, code, credits, instructor, description } = req.body;
+    const parsed = createCourseSchema.safeParse(req.body ?? {});
 
-    if (!name?.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Course name is required.",
-      });
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
     }
+
+    const { name, code, credits, instructor, description } = parsed.data;
 
     const course = await Course.create({
       userId: req.user.id,
@@ -155,28 +168,15 @@ const getCourses = async (req, res) => {
 // PATCH /api/study/courses/:id
 const updateCourse = async (req, res) => {
   try {
-    const allowedFields = [
-      "name",
-      "code",
-      "credits",
-      "instructor",
-      "description",
-    ];
+    if (rejectInvalidCourseId(req, res)) return;
 
-    const updates = {};
+    const parsed = updateCourseSchema.safeParse(req.body ?? {});
 
-    for (const field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        updates[field] = req.body[field];
-      }
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
     }
 
-    if (updates.name !== undefined && !updates.name.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Course name cannot be empty.",
-      });
-    }
+    const updates = parsed.data;
 
     const course = await Course.findOneAndUpdate(
       {
@@ -212,6 +212,8 @@ const updateCourse = async (req, res) => {
 // DELETE /api/study/courses/:id
 const deleteCourse = async (req, res) => {
   try {
+    if (rejectInvalidCourseId(req, res)) return;
+
     const course = await Course.findOneAndDelete({
       _id: req.params.id,
       userId: req.user.id,
