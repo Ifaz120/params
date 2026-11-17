@@ -1,27 +1,21 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Wallet,
-  TrendingUp,
-  TrendingDown,
   RefreshCw,
   ArrowUpRight,
-  ArrowDownRight,
-  Activity,
+  ArrowDownLeft,
   CalendarDays,
   BookOpen,
   BriefcaseBusiness,
   CheckSquare,
-  Clock,
-  AlertCircle,
+  ChevronRight,
   Plus,
-  ArrowRight,
-  ListTodo,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/app/context/AuthContext";
 
 type Summary = {
   income: number;
@@ -109,54 +103,103 @@ function formatDate(date: string) {
   return getLocalDate(date).toLocaleDateString("en-BD", {
     day: "numeric",
     month: "short",
-    year: "numeric",
   });
 }
 
-function getGreeting() {
-  const hour = new Date().getHours();
-
+function getGreeting(hour: number) {
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
 }
 
+// "09:30" -> 570 minutes since midnight.
+function toMinutes(time?: string) {
+  if (!time) return null;
+  const [hours, minutes] = time.split(":").map(Number);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+// An event with no end time is treated as one hour long.
+type EventSpan = { start: number; end: number };
+
+function getEventSpan(event: CalendarEvent): EventSpan | null {
+  if (event.allDay) return null;
+  const start = toMinutes(event.startTime);
+  if (start === null) return null;
+  const end = toMinutes(event.endTime) ?? start + 60;
+  return { start, end };
+}
+
+function formatWait(minutes: number) {
+  if (minutes < 60) return `in ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `in ${hours} h` : `in ${hours} h ${rest} min`;
+}
+
 function getEventStyle(source: CalendarEvent["source"]) {
   switch (source) {
     case "work":
-      return {
-        color: "bg-blue-400",
-        text: "text-blue-500",
-        label: "Work",
-      };
+      return { bar: "bg-blue-400", text: "text-blue-500", label: "Work" };
     case "routine":
-      return {
-        color: "bg-emerald-400",
-        text: "text-emerald-500",
-        label: "Study",
-      };
+      return { bar: "bg-emerald-400", text: "text-emerald-500", label: "Study" };
     case "assignment":
-      return {
-        color: "bg-amber-400",
-        text: "text-amber-500",
-        label: "Task",
-      };
+      return { bar: "bg-amber-400", text: "text-amber-500", label: "Task" };
     default:
-      return {
-        color: "bg-violet-400",
-        text: "text-violet-500",
-        label: "Personal",
-      };
+      return { bar: "bg-violet-400", text: "text-violet-500", label: "Personal" };
   }
 }
 
+// Shared look: one surface, one radius, press feedback for touch.
+const surface =
+  "rounded-2xl border border-base-300 bg-base-100 dark:bg-base-200";
+const press =
+  "motion-safe:transition-transform motion-safe:duration-150 active:scale-[0.98]";
+const focusRing =
+  "outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-base-100";
+
+function SectionHeader({
+  title,
+  href,
+  linkLabel,
+}: {
+  title: string;
+  href: string;
+  linkLabel: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5">
+      <h2 className="text-base font-semibold">{title}</h2>
+      <Link
+        href={href}
+        className={`-mr-2 flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm font-medium text-violet-600 dark:text-violet-400 ${focusRing}`}
+      >
+        {linkLabel}
+        <ChevronRight size={16} aria-hidden />
+      </Link>
+    </div>
+  );
+}
+
+function RowSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div className="space-y-2" aria-hidden>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="h-14 animate-pulse rounded-xl bg-base-300/60" />
+      ))}
+    </div>
+  );
+}
+
 export default function Home() {
+  const { user } = useAuth();
+
   const [summary, setSummary] = useState<Summary>({
     income: 0,
     expense: 0,
     balance: 0,
   });
-
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -164,7 +207,18 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const today = getDateKey(new Date());
+  // The current time, set after mount (so the server and browser agree) and
+  // refreshed every minute so "Next up" stays correct while the page is open.
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    tick();
+    const timer = setInterval(tick, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const today = getDateKey(now ?? new Date());
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
@@ -206,7 +260,7 @@ export default function Home() {
     }
 
     if (failures.length > 0) {
-      setError(`Couldn't load: ${failures.join(", ")}. Try refreshing.`);
+      setError(`Couldn't load: ${failures.join(", ")}.`);
     }
 
     setLoading(false);
@@ -222,17 +276,24 @@ export default function Home() {
     );
   }, [events]);
 
-  const studySessions = events.filter(
-    (event) => event.source === "routine"
-  ).length;
+  const nowMinutes = now ? now.getHours() * 60 + now.getMinutes() : null;
 
-  const workShifts = events.filter(
-    (event) => event.source === "work"
-  ).length;
+  // The first timed event that has not finished yet.
+  let nextUp: { event: CalendarEvent; span: EventSpan } | null = null;
+  if (nowMinutes !== null) {
+    for (const event of todayEvents) {
+      const span = getEventSpan(event);
+      if (span && span.end > nowMinutes) {
+        nextUp = { event, span };
+        break;
+      }
+    }
+  }
 
-  const pendingAssignments = assignments.filter(
-    (assignment) => assignment.status === "pending"
-  );
+  const studySessions = events.filter((e) => e.source === "routine").length;
+  const workShifts = events.filter((e) => e.source === "work").length;
+
+  const pendingAssignments = assignments.filter((a) => a.status === "pending");
 
   const attentionAssignments = [...pendingAssignments]
     .sort((a, b) => {
@@ -254,38 +315,28 @@ export default function Home() {
     })
     .slice(0, 4);
 
-  const statCards = [
+  const firstName = user?.name?.trim().split(/\s+/)[0];
+
+  const stats = [
     {
-      title: "Current Balance",
-      value: formatCurrency(summary.balance),
-      subtitle: "Available balance",
-      icon: Wallet,
-      color: "text-violet-500",
-      bg: "bg-violet-500/10",
-      href: "/balance",
-    },
-    {
-      title: "Pending Tasks",
+      label: "Pending tasks",
       value: String(pendingAssignments.length),
-      subtitle: "Tasks to complete",
       icon: CheckSquare,
       color: "text-amber-500",
       bg: "bg-amber-500/10",
       href: "/tasks",
     },
     {
-      title: "Study Sessions",
+      label: "Study today",
       value: String(studySessions),
-      subtitle: "Scheduled today",
       icon: BookOpen,
       color: "text-emerald-500",
       bg: "bg-emerald-500/10",
       href: "/study",
     },
     {
-      title: "Work Shifts",
+      label: "Shifts today",
       value: String(workShifts),
-      subtitle: "Scheduled today",
       icon: BriefcaseBusiness,
       color: "text-blue-500",
       bg: "bg-blue-500/10",
@@ -293,572 +344,412 @@ export default function Home() {
     },
   ];
 
-  const cardStyle =
-    "rounded-2xl border border-base-300 bg-base-100";
-
-  const secondaryText = "text-base-content/65";
-  const mutedText = "text-base-content/50";
-
-  const subtleSurface = "bg-base-200";
-  const subtleBorder = "border-base-300";
+  const quickActions = [
+    { title: "Transaction", icon: Wallet, href: "/balance", color: "text-violet-500" },
+    { title: "Task", icon: CheckSquare, href: "/tasks", color: "text-amber-500" },
+    { title: "Shift", icon: BriefcaseBusiness, href: "/work", color: "text-blue-500" },
+    { title: "Event", icon: CalendarDays, href: "/calendar", color: "text-emerald-500" },
+  ];
 
   return (
-    <main className="min-h-screen space-y-7 bg-base-200 p-5 text-base-content transition-colors duration-200 sm:p-8">
-
-      {/* Welcome header */}
-      <section className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="mb-2 text-sm font-medium text-violet-500">
-            YOUR PERSONAL SPACE
-          </p>
-
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            {getGreeting()}!
+    <div className="mx-auto w-full max-w-5xl space-y-4 text-base-content sm:space-y-5">
+      {/* Header */}
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">
+            {now ? getGreeting(now.getHours()) : "Welcome"}
+            {firstName ? `, ${firstName}` : ""}
           </h1>
-
-          <p className={`mt-2 text-sm sm:text-base ${secondaryText}`}>
-            Here's what's happening with your day.
-          </p>
-
-          <p className={`mt-2 text-xs ${mutedText}`}>
-            {new Date().toLocaleDateString("en-BD", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
+          <p className="mt-1 text-sm text-base-content/65">
+            {now
+              ? now.toLocaleDateString("en-BD", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                })
+              : " "}
           </p>
         </div>
 
         <button
           onClick={fetchDashboardData}
           disabled={loading}
-          className={`flex items-center gap-2 rounded-xl border ${subtleBorder} ${cardStyle} px-4 py-2.5 text-sm font-medium transition hover:border-violet-500/40 hover:text-violet-500 disabled:opacity-50`}
+          aria-label="Refresh"
+          className={`flex size-11 shrink-0 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 hover:text-violet-500 disabled:opacity-50 dark:bg-base-200 ${press} ${focusRing}`}
         >
           <RefreshCw
-            size={16}
-            className={loading ? "animate-spin" : ""}
+            size={18}
+            className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+            aria-hidden
           />
-          Refresh
         </button>
-      </section>
+      </header>
 
       {/* Partial loading error */}
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-600">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400"
+        >
           <span>{error}</span>
           <button
             onClick={fetchDashboardData}
-            className="underline"
+            className={`-mr-2 min-h-11 shrink-0 rounded-lg px-3 font-medium underline ${focusRing}`}
           >
             Try again
           </button>
         </div>
       )}
 
-      {/* Quick stats */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards.map((card) => {
-          const Icon = card.icon;
+      {/* Next up: the one bold element on the page */}
+      <Link
+        href="/calendar"
+        className={`block rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-lg shadow-violet-900/20 ${press} ${focusRing}`}
+      >
+        {loading || nowMinutes === null ? (
+          <div className="space-y-3" aria-hidden>
+            <div className="h-4 w-24 animate-pulse rounded bg-white/25" />
+            <div className="h-7 w-2/3 animate-pulse rounded bg-white/25" />
+            <div className="h-4 w-1/3 animate-pulse rounded bg-white/25" />
+          </div>
+        ) : nextUp ? (
+          <>
+            <p className="text-sm font-medium text-white/80">
+              {nextUp.span.start <= nowMinutes
+                ? "Happening now"
+                : `Next up, ${formatWait(nextUp.span.start - nowMinutes)}`}
+            </p>
+            <p className="mt-1 line-clamp-2 text-xl font-semibold leading-snug sm:text-2xl">
+              {nextUp.event.title}
+            </p>
+            <p className="mt-2 text-sm text-white/80">
+              {nextUp.event.startTime}
+              {nextUp.event.endTime ? ` – ${nextUp.event.endTime}` : ""}
+              {" · "}
+              {getEventStyle(nextUp.event.source).label}
+            </p>
+          </>
+        ) : todayEvents.length > 0 ? (
+          <>
+            <p className="text-sm font-medium text-white/80">Today</p>
+            <p className="mt-1 text-xl font-semibold leading-snug">
+              You&apos;re done for the day
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-sm font-medium text-white/80">Today</p>
+            <p className="mt-1 text-xl font-semibold leading-snug">
+              Nothing scheduled
+            </p>
+            <p className="mt-2 text-sm text-white/80">
+              Tap to add something to your calendar.
+            </p>
+          </>
+        )}
+      </Link>
+
+      {/* Counts */}
+      <section
+        aria-label="Today at a glance"
+        className="grid grid-cols-3 gap-2 sm:gap-3"
+      >
+        {stats.map((stat) => {
+          const Icon = stat.icon;
 
           return (
             <Link
-              href={card.href}
-              key={card.title}
-              className={`${cardStyle} group p-5 transition hover:-translate-y-1 hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/5`}
+              key={stat.label}
+              href={stat.href}
+              className={`${surface} flex min-h-24 flex-col justify-between p-3 hover:border-violet-500/40 sm:p-4 ${press} ${focusRing}`}
             >
-              <div className="flex items-center justify-between">
-                <p className={`text-sm font-medium ${secondaryText}`}>
-                  {card.title}
-                </p>
-
-                <div className={`rounded-xl p-3 ${card.bg}`}>
-                  <Icon size={20} className={card.color} />
-                </div>
+              <div className={`flex size-8 items-center justify-center rounded-lg ${stat.bg}`}>
+                <Icon size={17} className={stat.color} aria-hidden />
               </div>
 
-              <div className="mt-5">
+              <div>
                 {loading ? (
-                  <div className="h-9 w-36 animate-pulse rounded-lg bg-base-300" />
+                  <div className="h-7 w-8 animate-pulse rounded bg-base-300" />
                 ) : (
-                  <h2 className="text-2xl font-bold tracking-tight">
-                    {card.value}
-                  </h2>
+                  <p className="text-2xl font-bold tabular-nums leading-none">
+                    {stat.value}
+                  </p>
                 )}
-              </div>
-
-              <div className="mt-3 flex items-center justify-between">
-                <p className={`text-xs ${mutedText}`}>
-                  {card.subtitle}
+                <p className="mt-1 text-xs text-base-content/65">
+                  {stat.label}
                 </p>
-                <ArrowUpRight
-                  size={15}
-                  className={`${mutedText} transition group-hover:text-violet-500`}
-                />
               </div>
             </Link>
           );
         })}
       </section>
 
-      {/* Today's schedule and attention */}
-      <section className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
-
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
         {/* Today's schedule */}
-        <div className={cardStyle}>
-          <div className={`flex items-center justify-between gap-3 border-b ${subtleBorder} p-5 sm:p-6`}>
-            <div>
-              <div className="flex items-center gap-2">
-                <CalendarDays size={18} className="text-violet-500" />
-                <h2 className="text-lg font-semibold">
-                  Today's Schedule
-                </h2>
-              </div>
-              <p className={`mt-1 text-sm ${mutedText}`}>
-                Your activities for today
-              </p>
-            </div>
+        <section className={surface}>
+          <SectionHeader
+            title="Today's schedule"
+            href="/calendar"
+            linkLabel="Calendar"
+          />
 
-            <Link
-              href="/calendar"
-              className="flex items-center gap-1 text-sm text-violet-500 transition hover:text-violet-600"
-            >
-              Calendar
-              <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          <div className="p-5 sm:p-6">
+          <div className="p-4 sm:p-5">
             {loading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((item) => (
-                  <div
-                    key={item}
-                    className="h-16 animate-pulse rounded-xl bg-base-200"
-                  />
-                ))}
-              </div>
+              <RowSkeleton />
             ) : todayEvents.length === 0 ? (
-              <div className="py-10 text-center">
-                <CalendarDays
-                  size={30}
-                  className={`mx-auto ${mutedText}`}
-                />
-                <p className="mt-3 font-medium">
-                  Nothing scheduled today
-                </p>
-                <p className={`mt-1 text-sm ${mutedText}`}>
-                  Enjoy some free time or plan something new.
-                </p>
-                <Link
-                  href="/calendar"
-                  className="mt-4 inline-flex items-center gap-2 text-sm text-violet-500 hover:text-violet-600"
-                >
-                  Open calendar
-                  <ArrowRight size={15} />
-                </Link>
-              </div>
+              <p className="py-6 text-center text-sm text-base-content/65">
+                Nothing scheduled today.
+              </p>
             ) : (
-              <div className="space-y-4">
+              <ul className="space-y-2">
                 {todayEvents.map((event, index) => {
                   const style = getEventStyle(event.source);
+                  const span = getEventSpan(event);
+                  const finished =
+                    span !== null &&
+                    nowMinutes !== null &&
+                    span.end <= nowMinutes;
+                  const allDay =
+                    event.allDay || (!event.startTime && !event.endTime);
 
                   return (
-                    <div
+                    <li
                       key={`${event.source}-${event.date}-${event.id}-${index}`}
-                      className="flex gap-3"
+                      className={`flex items-stretch gap-3 ${
+                        finished ? "opacity-50" : ""
+                      }`}
                     >
-                      <div className={`w-16 shrink-0 pt-1 text-xs ${mutedText}`}>
-                        {event.allDay ||
-                        (!event.startTime && !event.endTime)
-                          ? "All day"
-                          : event.startTime}
+                      <div className="w-12 shrink-0 pt-3 text-xs tabular-nums text-base-content/65">
+                        {allDay ? "All day" : event.startTime}
                       </div>
 
-                      <div
-                        className={`w-1 shrink-0 rounded-full ${style.color}`}
-                      />
+                      <div className={`w-1 shrink-0 rounded-full ${style.bar}`} />
 
-                      <div className={`min-w-0 flex-1 rounded-xl border ${subtleBorder} ${subtleSurface} px-4 py-3`}>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-h-14 min-w-0 flex-1 rounded-xl bg-base-200 px-3 py-2.5 dark:bg-base-300/50">
+                        <div className="flex items-baseline justify-between gap-2">
                           <p className="truncate text-sm font-medium">
                             {event.title}
                           </p>
-
                           <span
-                            className={`text-[11px] font-medium ${style.text}`}
+                            className={`shrink-0 text-xs font-medium ${style.text}`}
                           >
                             {style.label}
                           </span>
                         </div>
 
-                        {event.description && (
-                          <p className={`mt-1 line-clamp-1 text-xs ${mutedText}`}>
-                            {event.description}
-                          </p>
-                        )}
-
-                        {event.endTime && event.startTime && (
-                          <p className={`mt-2 flex items-center gap-1 text-xs ${mutedText}`}>
-                            <Clock size={12} />
+                        {event.startTime && event.endTime ? (
+                          <p className="mt-0.5 text-xs tabular-nums text-base-content/65">
                             {event.startTime} – {event.endTime}
                           </p>
-                        )}
+                        ) : event.description ? (
+                          <p className="mt-0.5 line-clamp-1 text-xs text-base-content/65">
+                            {event.description}
+                          </p>
+                        ) : null}
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </div>
-        </div>
+        </section>
 
         {/* Needs attention */}
-        <div className={cardStyle}>
-          <div className={`flex items-center justify-between gap-3 border-b ${subtleBorder} p-5 sm:p-6`}>
-            <div>
-              <div className="flex items-center gap-2">
-                <AlertCircle size={18} className="text-amber-500" />
-                <h2 className="text-lg font-semibold">
-                  Needs Your Attention
-                </h2>
-              </div>
-              <p className={`mt-1 text-sm ${mutedText}`}>
-                Pending tasks and deadlines
-              </p>
-            </div>
+        <section className={surface}>
+          <SectionHeader
+            title="Needs your attention"
+            href="/tasks"
+            linkLabel="All tasks"
+          />
 
-            <Link
-              href="/tasks"
-              className="flex items-center gap-1 text-sm text-violet-500 transition hover:text-violet-600"
-            >
-              All tasks
-              <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          <div className="p-5 sm:p-6">
+          <div className="p-4 sm:p-5">
             {loading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((item) => (
-                  <div
-                    key={item}
-                    className="h-16 animate-pulse rounded-xl bg-base-200"
-                  />
-                ))}
-              </div>
+              <RowSkeleton />
             ) : attentionAssignments.length === 0 ? (
-              <div className="py-10 text-center">
-                <CheckSquare
-                  size={30}
-                  className="mx-auto text-emerald-500"
-                />
-                <p className="mt-3 font-medium">
-                  You're all caught up!
-                </p>
-                <p className={`mt-1 text-sm ${mutedText}`}>
-                  No pending tasks need your attention.
-                </p>
-              </div>
+              <p className="py-6 text-center text-sm text-base-content/65">
+                You&apos;re all caught up. No pending tasks.
+              </p>
             ) : (
-              <div className="space-y-3">
+              <ul className="space-y-2">
                 {attentionAssignments.map((assignment) => {
                   const overdue =
                     Boolean(assignment.dueDate) &&
                     assignment.dueDate! < today;
 
                   return (
-                    <div
-                      key={assignment._id}
-                      className={`rounded-xl border ${subtleBorder} ${subtleSurface} p-4`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                    <li key={assignment._id}>
+                      <Link
+                        href="/tasks"
+                        className={`flex min-h-14 items-center gap-3 rounded-xl bg-base-200 px-3 py-2.5 dark:bg-base-300/50 ${press} ${focusRing}`}
+                      >
+                        <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">
                             {assignment.title}
                           </p>
-
-                          <p className={`mt-1 text-xs capitalize ${mutedText}`}>
-                            {assignment.category || "General"} task
+                          <p
+                            className={`mt-0.5 text-xs ${
+                              overdue
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-base-content/65"
+                            }`}
+                          >
+                            {assignment.dueDate
+                              ? `${overdue ? "Was due" : "Due"} ${formatDate(
+                                  assignment.dueDate
+                                )}`
+                              : "No due date"}
                           </p>
                         </div>
 
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-medium ${
-                            overdue
-                              ? "bg-rose-500/10 text-rose-600"
-                              : assignment.priority === "high"
-                                ? "bg-amber-500/10 text-amber-600"
-                                : "bg-base-300 text-base-content/70"
-                          }`}
-                        >
-                          {overdue
-                            ? "Overdue"
-                            : `${assignment.priority || "medium"} priority`}
-                        </span>
-                      </div>
-
-                      {assignment.dueDate && (
-                        <p
-                          className={`mt-3 flex items-center gap-1 text-xs ${
-                            overdue ? "text-rose-600" : mutedText
-                          }`}
-                        >
-                          <Clock size={12} />
-                          {overdue
-                            ? `Was due ${formatDate(assignment.dueDate)}`
-                            : `Due ${formatDate(assignment.dueDate)}`}
-                        </p>
-                      )}
-                    </div>
+                        {(overdue || assignment.priority === "high") && (
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+                              overdue
+                                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                                : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                            }`}
+                          >
+                            {overdue ? "Overdue" : "High"}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
                   );
                 })}
-              </div>
-            )}
-
-            <Link
-              href="/tasks"
-              className={`mt-4 flex items-center justify-center gap-2 rounded-xl border ${subtleBorder} py-3 text-sm ${secondaryText} transition hover:border-violet-500/30 hover:text-violet-500`}
-            >
-              <ListTodo size={16} />
-              Manage tasks
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Finance overview */}
-      <section className={cardStyle}>
-        <div className={`flex flex-wrap items-center justify-between gap-3 border-b ${subtleBorder} p-5 sm:p-6`}>
-          <div>
-            <div className="flex items-center gap-2">
-              <Wallet size={18} className="text-violet-500" />
-              <h2 className="text-lg font-semibold">
-                Finance Overview
-              </h2>
-            </div>
-            <p className={`mt-1 text-sm ${mutedText}`}>
-              Your all-time financial summary
-            </p>
-          </div>
-
-          <Link
-            href="/balance"
-            className="flex items-center gap-1 text-sm text-violet-500 transition hover:text-violet-600"
-          >
-            View balance
-            <ArrowRight size={15} />
-          </Link>
-        </div>
-
-        <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] p-5">
-            <div className={`flex items-center gap-2 text-sm ${secondaryText}`}>
-              <TrendingUp size={17} className="text-emerald-500" />
-              Total Income
-            </div>
-
-            {loading ? (
-              <div className="mt-4 h-8 w-36 animate-pulse rounded bg-base-300" />
-            ) : (
-              <p className="mt-4 text-2xl font-bold text-emerald-500">
-                {formatCurrency(summary.income)}
-              </p>
+              </ul>
             )}
           </div>
+        </section>
+      </div>
 
-          <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-5">
-            <div className={`flex items-center gap-2 text-sm ${secondaryText}`}>
-              <TrendingDown size={17} className="text-rose-500" />
-              Total Expenses
-            </div>
+      {/* Money: balance, totals and latest activity in one place */}
+      <section className={`${surface} overflow-hidden`}>
+        <SectionHeader title="Balance" href="/balance" linkLabel="Details" />
 
-            {loading ? (
-              <div className="mt-4 h-8 w-36 animate-pulse rounded bg-base-300" />
-            ) : (
-              <p className="mt-4 text-2xl font-bold text-rose-500">
-                {formatCurrency(summary.expense)}
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Recent transactions */}
-      <section className={`${cardStyle} overflow-hidden`}>
-        <div className={`flex flex-wrap items-center justify-between gap-3 border-b ${subtleBorder} p-5 sm:p-6`}>
-          <div>
-            <div className="flex items-center gap-2">
-              <Activity size={18} className="text-violet-500" />
-              <h2 className="text-lg font-semibold">
-                Recent Transactions
-              </h2>
-            </div>
-            <p className={`mt-1 text-sm ${mutedText}`}>
-              Your latest financial activity
-            </p>
-          </div>
-
-          <Link
-            href="/balance"
-            className="flex items-center gap-1 text-sm text-violet-500 transition hover:text-violet-600"
-          >
-            View all
-            <ArrowRight size={15} />
-          </Link>
-        </div>
-
-        <div className={`divide-y ${subtleBorder}`}>
+        <div className="px-4 pb-4 pt-2 sm:px-5">
           {loading ? (
-            <div className="space-y-3 p-6">
-              {[1, 2, 3].map((item) => (
-                <div
-                  key={item}
-                  className="h-14 animate-pulse rounded-lg bg-base-200"
-                />
-              ))}
+            <div className="h-9 w-44 animate-pulse rounded bg-base-300" />
+          ) : (
+            <p className="break-words text-3xl font-bold tabular-nums tracking-tight">
+              {formatCurrency(summary.balance)}
+            </p>
+          )}
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-emerald-500/10 px-3 py-2.5">
+              <p className="text-xs text-base-content/65">Income</p>
+              <p className="mt-0.5 break-words text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                {loading ? " " : formatCurrency(summary.income)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-rose-500/10 px-3 py-2.5">
+              <p className="text-xs text-base-content/65">Expenses</p>
+              <p className="mt-0.5 break-words text-sm font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                {loading ? " " : formatCurrency(summary.expense)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-base-300">
+          {loading ? (
+            <div className="p-4 sm:p-5">
+              <RowSkeleton />
             </div>
           ) : transactions.length === 0 ? (
-            <div className="flex flex-col items-center px-6 py-12 text-center">
-              <div className="mb-4 rounded-2xl bg-violet-500/10 p-4">
-                <Wallet size={28} className="text-violet-500" />
-              </div>
-              <h3 className="font-medium">
-                No transactions yet
-              </h3>
-              <p className={`mt-2 text-sm ${mutedText}`}>
-                Your financial activity will appear here.
+            <div className="flex flex-col items-center px-4 py-8 text-center">
+              <p className="text-sm text-base-content/65">
+                No transactions yet.
               </p>
               <Link
                 href="/balance"
-                className="mt-4 flex items-center gap-2 text-sm text-violet-500 hover:text-violet-600"
+                className={`mt-2 flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-violet-600 dark:text-violet-400 ${focusRing}`}
               >
-                <Plus size={15} />
+                <Plus size={16} aria-hidden />
                 Add transaction
               </Link>
             </div>
           ) : (
-            transactions.map((transaction) => {
-              const isIncome = transaction.type === "income";
+            <ul className="divide-y divide-base-300">
+              {transactions.map((transaction) => {
+                const isIncome = transaction.type === "income";
 
-              return (
-                <div
-                  key={transaction._id}
-                  className={`flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition hover:bg-base-200/70 sm:px-6`}
-                >
-                  <div className="flex items-center gap-4">
+                return (
+                  <li
+                    key={transaction._id}
+                    className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5"
+                  >
                     <div
-                      className={`rounded-xl p-3 ${
-                        isIncome
-                          ? "bg-emerald-500/10"
-                          : "bg-rose-500/10"
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
+                        isIncome ? "bg-emerald-500/10" : "bg-rose-500/10"
                       }`}
                     >
                       {isIncome ? (
-                        <ArrowDownRight
-                          size={20}
+                        <ArrowDownLeft
+                          size={18}
                           className="text-emerald-500"
+                          aria-label="Income"
                         />
                       ) : (
                         <ArrowUpRight
-                          size={20}
+                          size={18}
                           className="text-rose-500"
+                          aria-label="Expense"
                         />
                       )}
                     </div>
 
-                    <div>
-                      <p className="font-medium">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
                         {transaction.category}
                       </p>
-                      <p className={`mt-1 text-xs ${mutedText}`}>
-                        {transaction.description || transaction.type}
-                      </p>
-                      <p className={`mt-1 flex items-center gap-1 text-xs ${mutedText}`}>
-                        <CalendarDays size={12} />
+                      <p className="truncate text-xs text-base-content/65">
                         {formatDate(transaction.date)}
+                        {transaction.description
+                          ? ` · ${transaction.description}`
+                          : ""}
                       </p>
                     </div>
-                  </div>
 
-                  <p
-                    className={`font-semibold ${
-                      isIncome ? "text-emerald-500" : "text-rose-500"
-                    }`}
-                  >
-                    {isIncome ? "+" : "-"}
-                    {formatCurrency(transaction.amount)}
-                  </p>
-                </div>
-              );
-            })
+                    <p
+                      className={`shrink-0 text-sm font-semibold tabular-nums ${
+                        isIncome
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400"
+                      }`}
+                    >
+                      {isIncome ? "+" : "−"}
+                      {formatCurrency(transaction.amount)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </section>
 
       {/* Quick actions */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold">Quick Actions</h2>
-          <p className={`mt-1 text-sm ${mutedText}`}>
-            Get things done without navigating through everything.
-          </p>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            {
-              title: "Add transaction",
-              icon: Wallet,
-              href: "/balance",
-              color: "text-violet-500",
-            },
-            {
-              title: "Create task",
-              icon: CheckSquare,
-              href: "/tasks",
-              color: "text-amber-500",
-            },
-            {
-              title: "Add work shift",
-              icon: BriefcaseBusiness,
-              href: "/work",
-              color: "text-blue-500",
-            },
-            {
-              title: "Add calendar event",
-              icon: CalendarDays,
-              href: "/calendar",
-              color: "text-emerald-500",
-            },
-          ].map((action) => {
+      <section aria-label="Add something">
+        <h2 className="mb-2 text-base font-semibold">Add</h2>
+        <div className="grid grid-cols-4 gap-2 sm:gap-3">
+          {quickActions.map((action) => {
             const Icon = action.icon;
 
             return (
               <Link
                 href={action.href}
                 key={action.title}
-                className={`${cardStyle} flex items-center gap-3 p-4 transition hover:border-violet-500/30 hover:shadow-md hover:shadow-violet-500/5`}
+                className={`${surface} flex min-h-20 flex-col items-center justify-center gap-1.5 px-1 py-3 hover:border-violet-500/40 ${press} ${focusRing}`}
               >
-                <div className="rounded-lg bg-base-200 p-2.5">
-                  <Icon size={19} className={action.color} />
-                </div>
-
-                <span className="flex-1 text-sm font-medium">
-                  {action.title}
-                </span>
-
-                <ArrowUpRight
-                  size={16}
-                  className={mutedText}
-                />
+                <Icon size={22} className={action.color} aria-hidden />
+                <span className="text-xs font-medium">{action.title}</span>
               </Link>
             );
           })}
         </div>
       </section>
-    </main>
+    </div>
   );
 }
-
-

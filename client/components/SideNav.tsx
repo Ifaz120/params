@@ -26,6 +26,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  Ellipsis,
 } from "lucide-react";
 
 import { apiRequest } from "@/lib/api";
@@ -37,6 +38,15 @@ const navigation = [
   { name: "Study", href: "/study", icon: BookOpen },
   { name: "Tasks", href: "/tasks", icon: ListTodo },
   { name: "Calendar", href: "/calendar", icon: CalendarDays },
+];
+
+// Phone tab bar: four pages plus "More", which opens the drawer with the rest.
+// Change this list to change the bar.
+const tabBar = [
+  { name: "Home", href: "/home", icon: LayoutDashboard },
+  { name: "Tasks", href: "/tasks", icon: ListTodo },
+  { name: "Study", href: "/study", icon: BookOpen },
+  { name: "Balance", href: "/balance", icon: Wallet },
 ];
 
 const secondaryNavigation = [
@@ -425,7 +435,60 @@ export default function SideNav({
           <ProfileBanner />
           {children}
         </div>
+
+        {/* Keeps the last item from hiding behind the tab bar on phones. */}
+        <div
+          className="h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden"
+          aria-hidden
+        />
       </main>
+
+      {/* Bottom tab bar (phones and tablets; desktop uses the sidebar) */}
+      <nav
+        aria-label="Main"
+        className={`fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur-xl lg:hidden ${topbarTheme}`}
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="mx-auto grid max-w-xl grid-cols-5">
+          {tabBar.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none motion-safe:transition-transform active:scale-95 focus-visible:bg-violet-500/10 ${
+                  active
+                    ? isDark
+                      ? "text-violet-300"
+                      : "text-violet-700"
+                    : mutedText
+                }`}
+              >
+                <Icon size={22} strokeWidth={active ? 2.3 : 1.8} aria-hidden />
+                {item.name}
+              </Link>
+            );
+          })}
+
+          <button
+            onClick={() => setMobileOpen(true)}
+            aria-label="More: open the full menu"
+            className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none motion-safe:transition-transform active:scale-95 focus-visible:bg-violet-500/10 ${
+              tabBar.some((t) => isActive(t.href))
+                ? mutedText
+                : isDark
+                  ? "text-violet-300"
+                  : "text-violet-700"
+            }`}
+          >
+            <Ellipsis size={22} aria-hidden />
+            More
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
