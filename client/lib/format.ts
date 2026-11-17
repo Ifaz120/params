@@ -54,3 +54,21 @@ export function formatDayLabel(date: string) {
     ...(parsed.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
   });
 }
+
+// "Tue, 18 Nov" (with the year when it is not this year). For shift dates.
+export function formatWeekdayDate(date: string) {
+  const parsed = parseDay(date);
+  if (Number.isNaN(parsed.getTime())) return "Invalid date";
+
+  return parsed.toLocaleDateString(LOCALE, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(parsed.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
+  });
+}
+
+// "6 h", "7.5 h", "1,240 h".
+export function formatHours(hours: number) {
+  return `${new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(hours)} h`;
+}

@@ -1,21 +1,38 @@
-
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
-  BriefcaseBusiness, CalendarDays, Clock3, Coins, Plus, Pencil, Trash2,
-  CheckCircle2, CircleDollarSign, Search, RefreshCw, CalendarCheck, Undo2,
+  BriefcaseBusiness,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Undo2,
 } from "lucide-react";
+
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
+import { formatHours, formatMoney, formatWeekdayDate } from "@/lib/format";
+
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
+
 import ConfirmDialog from "@/components/ui/confirm-dialog";
-import LoadingState from "@/components/ui/loading-state";
 import EmptyState from "@/components/ui/empty-state";
 import ErrorState from "@/components/ui/error-state";
+import { inputClasses } from "@/components/ui/field-styles";
 import FormField from "@/components/ui/form-field";
+import PageHeader from "@/components/ui/page-header";
+import SearchInput from "@/components/ui/search-input";
+import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
 
 type WorkShift = {
@@ -54,21 +71,23 @@ const createInitialForm = (): ShiftForm => ({
   notes: "",
 });
 
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat("en-BD", {
-    style: "currency",
-    currency: "BDT",
-    maximumFractionDigits: 2,
-  }).format(amount);
+const filterOptions: { value: FilterType; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "scheduled", label: "Upcoming" },
+  { value: "completed", label: "Completed" },
+];
 
-const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString("en-BD", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const earnedText = "text-emerald-600 dark:text-emerald-400";
+const upcomingText = "text-amber-700 dark:text-amber-400";
 
-export default function WorkPage() {
+const iconButton =
+  "press flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-base-300 text-base-content/70 transition-colors disabled:opacity-40";
+
+// useSearchParams needs a Suspense boundary, so the page is wrapped below.
+function WorkContent() {
+  // Home's "Add shift" shortcut links here with ?new=1 to open the form.
+  const openForm = useSearchParams().get("new") === "1";
+
   const [shifts, setShifts] = useState<WorkShift[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -78,7 +97,7 @@ export default function WorkPage() {
   const [filter, setFilter] = useState<FilterType>("all");
   const [search, setSearch] = useState("");
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(openForm);
   const [editingShift, setEditingShift] = useState<WorkShift | null>(null);
   const [form, setForm] = useState<ShiftForm>(createInitialForm);
 
@@ -138,8 +157,7 @@ export default function WorkPage() {
     const query = search.trim().toLowerCase();
 
     return shifts.filter((shift) => {
-      const matchesFilter =
-        filter === "all" || shift.status === filter;
+      const matchesFilter = filter === "all" || shift.status === filter;
 
       const matchesSearch =
         shift.title.toLowerCase().includes(query) ||
@@ -148,6 +166,27 @@ export default function WorkPage() {
       return matchesFilter && matchesSearch;
     });
   }, [shifts, filter, search]);
+
+  // Upcoming shifts first, soonest on top; completed ones below, latest on top.
+  const sections = useMemo(() => {
+    const byDate = (a: WorkShift, b: WorkShift) =>
+      a.date.localeCompare(b.date);
+
+    const upcoming = filteredShifts
+      .filter((shift) => shift.status === "scheduled")
+      .sort(byDate);
+
+    const completed = filteredShifts
+      .filter((shift) => shift.status === "completed")
+      .sort((a, b) => byDate(b, a));
+
+    return [
+      { key: "scheduled", label: "Upcoming", items: upcoming },
+      { key: "completed", label: "Completed", items: completed },
+    ].filter((section) => section.items.length > 0);
+  }, [filteredShifts]);
+
+  const hasFilters = filter !== "all" || search.trim() !== "";
 
   const openCreateModal = () => {
     setEditingShift(null);
@@ -176,9 +215,7 @@ export default function WorkPage() {
     }));
   };
 
-  const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const durationHours = Number(form.durationHours);
@@ -211,14 +248,14 @@ export default function WorkPage() {
           body: JSON.stringify(payload),
         });
 
-        notify.success("Work shift updated successfully.");
+        notify.success("Shift updated.");
       } else {
         await apiRequest("/work-shifts", {
           method: "POST",
           body: JSON.stringify(payload),
         });
 
-        notify.success("Work shift created successfully.");
+        notify.success("Shift added.");
       }
 
       setModalOpen(false);
@@ -228,19 +265,14 @@ export default function WorkPage() {
       await fetchShifts();
     } catch (err) {
       notify.error(
-        err instanceof Error
-          ? err.message
-          : "Unable to save this work shift."
+        err instanceof Error ? err.message : "Couldn't save this shift."
       );
     } finally {
       setSaving(false);
     }
   };
 
-  const openConfirmation = (
-    shift: WorkShift,
-    action: ConfirmAction
-  ) => {
+  const openConfirmation = (shift: WorkShift, action: ConfirmAction) => {
     setSelectedShift(shift);
     setConfirmAction(action);
     setConfirmOpen(true);
@@ -260,7 +292,7 @@ export default function WorkPage() {
         });
 
         notify.success(
-          `Shift completed! ${formatCurrency(
+          `Shift completed. ${formatMoney(
             shift.durationHours * shift.hourlyRate
           )} added to your income.`
         );
@@ -279,8 +311,8 @@ export default function WorkPage() {
 
         notify.success(
           shift.status === "completed"
-            ? "Work shift deleted and its earnings removed from your balance."
-            : "Work shift deleted successfully."
+            ? "Shift deleted. Its earnings were removed from your balance."
+            : "Shift deleted."
         );
       }
 
@@ -293,10 +325,10 @@ export default function WorkPage() {
         err instanceof Error
           ? err.message
           : confirmAction === "complete"
-            ? "Failed to complete shift."
+            ? "Couldn't complete the shift."
             : confirmAction === "reopen"
-              ? "Failed to reopen shift."
-              : "Failed to delete shift."
+              ? "Couldn't reopen the shift."
+              : "Couldn't delete the shift."
       );
     } finally {
       setActionLoading(false);
@@ -313,64 +345,30 @@ export default function WorkPage() {
     }
   };
 
-  const expectedEarnings =
+  const expectedFromForm =
     Number(form.durationHours) > 0 && Number(form.hourlyRate) > 0
       ? Number(form.durationHours) * Number(form.hourlyRate)
       : 0;
 
-  const inputClass =
-    "w-full rounded-xl border border-base-300 bg-base-200 px-4 py-3 text-sm text-base-content outline-none transition placeholder:text-base-content/40 focus:border-violet-500";
-
-  const panelClass =
-    "rounded-2xl border border-base-300 bg-base-100";
-
   return (
-    <div className="min-h-screen bg-base-200 px-4 py-6 text-base-content sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl space-y-8">
-
-        {/* Header */}
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm text-violet-500">
-              <BriefcaseBusiness size={16} />
-              <span>Work management</span>
-            </div>
-
-            <h1 className="text-3xl font-semibold tracking-tight">
-              Your Work
-            </h1>
-
-            <p className="mt-2 text-sm text-base-content/60">
-              Manage your shifts, track your hours, and monitor your earnings.
-            </p>
-          </div>
-
-          <div className="flex gap-3">
+    <div className="space-y-5 text-base-content lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      {/* Left column on desktop: heading, earnings, add button */}
+      <div className="space-y-5 lg:sticky lg:top-6">
+        <PageHeader
+          title="Work"
+          actions={
             <button
               type="button"
               onClick={() => void fetchShifts()}
               disabled={loading}
-              className="flex items-center justify-center gap-2 rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-sm text-base-content/70 transition hover:bg-base-300 disabled:opacity-50"
+              aria-label="Refresh shifts"
+              className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
             >
-              <RefreshCw
-                size={16}
-                className={loading ? "animate-spin" : ""}
-              />
-              Refresh
+              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
             </button>
+          }
+        />
 
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-violet-500"
-            >
-              <Plus size={18} />
-              Add Shift
-            </button>
-          </div>
-        </div>
-
-        {/* Error */}
         {loadError && !loading && (
           <ErrorState
             title="Couldn't load your shifts"
@@ -379,335 +377,267 @@ export default function WorkPage() {
           />
         )}
 
-        {/* Statistics */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className={`${panelClass} p-5`}>
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-violet-500/10 p-3 text-violet-500">
-                <Coins size={21} />
-              </div>
-              <span className="text-xs text-base-content/50">
-                Completed shifts
-              </span>
-            </div>
+        {/* The one bold element: what you have earned, with hours and what is coming */}
+        <section
+          aria-label="Earnings summary"
+          className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
+        >
+          <p className="text-sm font-medium text-primary-content/80">
+            Total earned
+          </p>
 
-            <p className="mt-5 text-sm text-base-content/60">
-              Total earnings
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold">
-              {formatCurrency(stats.totalEarnings)}
-            </h2>
-          </div>
-
-          <div className={`${panelClass} p-5`}>
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-blue-500/10 p-3 text-blue-500">
-                <CalendarDays size={21} />
-              </div>
-              <span className="text-xs text-base-content/50">
-                Upcoming work
-              </span>
-            </div>
-
-            <p className="mt-5 text-sm text-base-content/60">
-              Scheduled shifts
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold">
-              {stats.scheduledCount}
-            </h2>
-          </div>
-
-          <div className={`${panelClass} p-5`}>
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-emerald-500/10 p-3 text-emerald-500">
-                <CalendarCheck size={21} />
-              </div>
-              <span className="text-xs text-base-content/50">
-                Finished work
-              </span>
-            </div>
-
-            <p className="mt-5 text-sm text-base-content/60">
-              Completed shifts
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold">
-              {stats.completedCount}
-            </h2>
-          </div>
-
-          <div className={`${panelClass} p-5`}>
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-amber-500/10 p-3 text-amber-500">
-                <Clock3 size={21} />
-              </div>
-              <span className="text-xs text-base-content/50">
-                Scheduled earnings
-              </span>
-            </div>
-
-            <p className="mt-5 text-sm text-base-content/60">
-              Expected earnings
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold">
-              {formatCurrency(stats.expectedEarnings)}
-            </h2>
-          </div>
-        </div>
-
-        {/* Total hours */}
-        <div className="flex items-center gap-3 rounded-2xl border border-violet-500/20 bg-violet-500/[0.07] p-5">
-          <div className="rounded-xl bg-violet-500/10 p-3 text-violet-500">
-            <Clock3 size={22} />
-          </div>
-
-          <div>
-            <p className="text-sm text-base-content/60">
-              Total completed working hours
-            </p>
-            <p className="text-xl font-semibold">
-              {stats.totalHours.toLocaleString("en-BD")} hours
-            </p>
-          </div>
-        </div>
-
-        {/* Shift list */}
-        <section className="space-y-5">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-xl font-semibold">Your shifts</h2>
-              <p className="mt-1 text-sm text-base-content/50">
-                View and manage your work schedule.
-              </p>
-            </div>
-
-            <div className="relative w-full sm:max-w-xs">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/40"
-              />
-
-              <input
-                type="text"
-                placeholder="Search shifts..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className={`${inputClass} py-3 pl-10`}
-              />
-            </div>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-wrap gap-2">
-            {([
-              { value: "all", label: "All shifts" },
-              { value: "scheduled", label: "Scheduled" },
-              { value: "completed", label: "Completed" },
-            ] as const).map((item) => (
-              <button
-                type="button"
-                key={item.value}
-                onClick={() => setFilter(item.value)}
-                className={`rounded-lg px-4 py-2 text-sm transition ${
-                  filter === item.value
-                    ? "bg-violet-600 text-white"
-                    : "border border-base-300 bg-base-100 text-base-content/60 hover:bg-base-300"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Shift content */}
           {loading ? (
-            <LoadingState message="Loading your shifts..." />
-          ) : loadError ? (
-            <div className={`${panelClass} p-6 text-center text-sm text-base-content/50`}>
-              Your shift list is unavailable. Use the retry button above.
+            <div className="mt-2 h-10 w-48 animate-pulse rounded-lg bg-white/20" />
+          ) : (
+            <p className="mt-1 text-[clamp(1.75rem,8.5vw,2.5rem)] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]">
+              {formatMoney(stats.totalEarnings)}
+            </p>
+          )}
+
+          <dl className="mt-5 grid grid-cols-2 gap-3">
+            <div className="min-w-0 rounded-2xl bg-white/15 px-3.5 py-3">
+              <dt className="text-xs font-medium text-primary-content/80">
+                Hours worked
+              </dt>
+              <dd className="mt-1 text-base font-semibold leading-snug tabular-nums [overflow-wrap:anywhere]">
+                {loading ? "…" : formatHours(stats.totalHours)}
+                <span className="mt-0.5 block text-xs font-normal text-primary-content/90">
+                  {loading
+                    ? " "
+                    : `${stats.completedCount} ${stats.completedCount === 1 ? "shift" : "shifts"}`}
+                </span>
+              </dd>
             </div>
-          ) : filteredShifts.length === 0 ? (
+
+            <div className="min-w-0 rounded-2xl bg-white/15 px-3.5 py-3">
+              <dt className="text-xs font-medium text-primary-content/80">
+                Still to come
+              </dt>
+              <dd className="mt-1 text-base font-semibold leading-snug tabular-nums [overflow-wrap:anywhere]">
+                {loading ? "…" : formatMoney(stats.expectedEarnings)}
+                <span className="mt-0.5 block text-xs font-normal text-primary-content/90">
+                  {loading ? " " : `${stats.scheduledCount} upcoming`}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90"
+        >
+          <Plus size={18} aria-hidden="true" />
+          Add shift
+        </button>
+      </div>
+
+      {/* Shift list */}
+      <section
+        aria-label="Shifts"
+        className="overflow-hidden rounded-2xl border border-base-300 bg-base-100"
+      >
+        <div className="space-y-3 border-b border-base-300 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-lg font-semibold">Shifts</h2>
+
+            {!loading && !loadError && (
+              <p className="text-sm text-base-content/60" aria-live="polite">
+                {filteredShifts.length}{" "}
+                {filteredShifts.length === 1 ? "shift" : "shifts"}
+              </p>
+            )}
+          </div>
+
+          <SegmentedControl
+            label="Filter by status"
+            options={filterOptions}
+            value={filter}
+            onChange={setFilter}
+          />
+
+          <SearchInput
+            label="Search shifts"
+            placeholder="Search title or note"
+            value={search}
+            onChange={setSearch}
+          />
+        </div>
+
+        {loading ? (
+          <ul aria-hidden="true" className="divide-y divide-base-300">
+            {[0, 1, 2].map((item) => (
+              <li key={item} className="space-y-3 px-4 py-4">
+                <div className="flex justify-between gap-3">
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-base-200" />
+                  <div className="h-4 w-20 animate-pulse rounded bg-base-200" />
+                </div>
+                <div className="h-3 w-2/3 animate-pulse rounded bg-base-200" />
+                <div className="h-11 animate-pulse rounded-xl bg-base-200" />
+              </li>
+            ))}
+          </ul>
+        ) : loadError ? (
+          <p className="p-6 text-center text-sm text-base-content/60">
+            Your shifts will show here once they load.
+          </p>
+        ) : filteredShifts.length === 0 ? (
+          <div className="p-4">
             <EmptyState
-              icon={<BriefcaseBusiness size={28} />}
-              title={
-                shifts.length === 0
-                  ? "No shifts yet"
-                  : "No matching shifts"
-              }
+              icon={<BriefcaseBusiness size={24} />}
+              title={shifts.length === 0 ? "No shifts yet" : "Nothing matches"}
               description={
                 shifts.length === 0
-                  ? "Start tracking your work by adding your first shift."
-                  : "Try changing your filters or search query."
+                  ? "Add your first shift to start tracking hours and earnings."
+                  : "Change the filter or search to see more."
               }
               action={
                 shifts.length === 0 ? (
                   <button
                     type="button"
                     onClick={openCreateModal}
-                    className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-500"
+                    className="press flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90"
                   >
-                    <Plus size={17} />
-                    Add your first shift
+                    <Plus size={17} aria-hidden="true" />
+                    Add shift
+                  </button>
+                ) : hasFilters ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilter("all");
+                      setSearch("");
+                    }}
+                    className="press min-h-11 rounded-xl border border-base-300 px-4 text-sm font-medium transition-colors hover:bg-base-200"
+                  >
+                    Clear filters
                   </button>
                 ) : undefined
               }
             />
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {filteredShifts.map((shift) => {
-                const earnings =
-                  shift.durationHours * shift.hourlyRate;
-                const isCompleted = shift.status === "completed";
+          </div>
+        ) : (
+          <div>
+            {sections.map((section) => (
+              <div key={section.key}>
+                <h3 className="bg-base-200/60 px-4 py-2 text-xs font-semibold text-base-content/60">
+                  {section.label}
+                </h3>
 
-                return (
-                  <article
-                    key={shift._id}
-                    className={`${panelClass} p-5 transition hover:border-violet-500/30`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-start gap-3">
-                        <div className="rounded-xl bg-violet-500/10 p-3 text-violet-500">
-                          <BriefcaseBusiness size={21} />
-                        </div>
+                <ul className="divide-y divide-base-300">
+                  {section.items.map((shift) => {
+                    const earnings = shift.durationHours * shift.hourlyRate;
+                    const isCompleted = shift.status === "completed";
 
-                        <div className="min-w-0">
-                          <h3 className="truncate font-semibold">
-                            {shift.title}
-                          </h3>
-                          <p className="mt-1 text-sm text-base-content/50">
-                            {formatDate(shift.date)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                          isCompleted
-                            ? "bg-emerald-500/10 text-emerald-500"
-                            : "bg-amber-500/10 text-amber-500"
-                        }`}
-                      >
-                        {isCompleted ? "Completed" : "Scheduled"}
-                      </span>
-                    </div>
-
-                    <div className="my-5 grid grid-cols-2 gap-3">
-                      <div className="rounded-xl bg-base-200 p-3">
-                        <div className="flex items-center gap-2 text-xs text-base-content/50">
-                          <Clock3 size={14} />
-                          Duration
-                        </div>
-                        <p className="mt-2 font-semibold">
-                          {shift.durationHours} hours
-                        </p>
-                      </div>
-
-                      <div className="rounded-xl bg-base-200 p-3">
-                        <div className="flex items-center gap-2 text-xs text-base-content/50">
-                          <CircleDollarSign size={14} />
-                          Hourly rate
-                        </div>
-                        <p className="mt-2 font-semibold">
-                          {formatCurrency(shift.hourlyRate)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-base-300 pt-4">
-                      <div>
-                        <p className="text-xs text-base-content/50">
-                          {isCompleted ? "Earned" : "Expected earnings"}
-                        </p>
-                        <p className="mt-1 text-xl font-semibold text-emerald-500">
-                          {formatCurrency(earnings)}
-                        </p>
-                      </div>
-
-                      {isCompleted ? (
-                        <div className="flex items-center gap-2">
-                          <div className="mr-1 flex items-center gap-2 text-xs text-emerald-500">
-                            <CheckCircle2 size={17} />
-                            Added to balance
+                    return (
+                      <li key={shift._id} className="space-y-3 px-4 py-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium [overflow-wrap:anywhere]">
+                              {shift.title}
+                            </p>
+                            <p className="mt-0.5 text-sm text-base-content/60">
+                              {formatWeekdayDate(shift.date)}
+                            </p>
+                            <p className="text-sm text-base-content/60 tabular-nums">
+                              {formatHours(shift.durationHours)} ×{" "}
+                              {formatMoney(shift.hourlyRate)}/h
+                            </p>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => openConfirmation(shift, "reopen")}
-                            title="Reopen shift"
-                            aria-label={`Reopen ${shift.title}`}
-                            className="rounded-lg border border-base-300 p-2.5 text-base-content/60 transition hover:bg-base-300 hover:text-base-content"
+                          <p
+                            className={`text-right text-base font-semibold tabular-nums [overflow-wrap:anywhere] ${
+                              isCompleted ? earnedText : upcomingText
+                            }`}
                           >
-                            <Undo2 size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => openConfirmation(shift, "delete")}
-                            title="Delete shift"
-                            aria-label={`Delete ${shift.title}`}
-                            className="rounded-lg border border-base-300 p-2.5 text-base-content/60 transition hover:bg-red-500/10 hover:text-red-500"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                            <span className="sr-only">
+                              {isCompleted ? "Earned " : "Expected "}
+                            </span>
+                            {formatMoney(earnings)}
+                          </p>
                         </div>
-                      ) : (
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(shift)}
-                            title="Edit shift"
-                            aria-label={`Edit ${shift.title}`}
-                            className="rounded-lg border border-base-300 p-2.5 text-base-content/60 transition hover:bg-base-300 hover:text-base-content"
-                          >
-                            <Pencil size={16} />
-                          </button>
 
-                          <button
-                            type="button"
-                            onClick={() => openConfirmation(shift, "delete")}
-                            title="Delete shift"
-                            aria-label={`Delete ${shift.title}`}
-                            className="rounded-lg border border-base-300 p-2.5 text-base-content/60 transition hover:bg-red-500/10 hover:text-red-500"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                        {shift.notes && (
+                          <p className="line-clamp-3 text-sm text-base-content/70 [overflow-wrap:anywhere]">
+                            {shift.notes}
+                          </p>
+                        )}
 
-                          <button
-                            type="button"
-                            onClick={() => openConfirmation(shift, "complete")}
-                            className="flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-violet-500"
-                          >
-                            <CheckCircle2 size={15} />
-                            Complete
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                        {isCompleted ? (
+                          <div className="flex items-center gap-2">
+                            <p
+                              className={`flex min-w-0 flex-1 items-center gap-1.5 text-sm ${earnedText}`}
+                            >
+                              <CheckCircle2
+                                size={16}
+                                className="shrink-0"
+                                aria-hidden="true"
+                              />
+                              Added to balance
+                            </p>
 
-                    {shift.notes && (
-                      <div className="mt-4 border-t border-base-300 pt-3">
-                        <p className="text-xs text-base-content/50">
-                          Notes
-                        </p>
-                        <p className="mt-1 text-sm text-base-content/70">
-                          {shift.notes}
-                        </p>
-                      </div>
-                    )}
+                            <button
+                              type="button"
+                              onClick={() => openConfirmation(shift, "reopen")}
+                              aria-label={`Reopen shift: ${shift.title}`}
+                              className={`${iconButton} gap-1.5 px-3 text-sm font-medium hover:bg-base-200`}
+                            >
+                              <Undo2 size={16} aria-hidden="true" />
+                              Reopen
+                            </button>
 
-                    {isCompleted && shift.completedAt && (
-                      <p className="mt-3 text-xs text-base-content/40">
-                        Completed on {formatDate(shift.completedAt)}
-                      </p>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
+                            <button
+                              type="button"
+                              onClick={() => openConfirmation(shift, "delete")}
+                              aria-label={`Delete ${shift.title}`}
+                              className={`${iconButton} hover:bg-rose-500/10 hover:text-rose-500`}
+                            >
+                              <Trash2 size={17} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openConfirmation(shift, "complete")}
+                              aria-label={`Complete shift: ${shift.title}`}
+                              className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90"
+                            >
+                              <CheckCircle2 size={17} aria-hidden="true" />
+                              Complete shift
+                            </button>
 
-      {/* Create / Edit Shift Dialog */}
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(shift)}
+                              aria-label={`Edit ${shift.title}`}
+                              className={`${iconButton} hover:bg-base-200 hover:text-base-content`}
+                            >
+                              <Pencil size={17} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openConfirmation(shift, "delete")}
+                              aria-label={`Delete ${shift.title}`}
+                              className={`${iconButton} hover:bg-rose-500/10 hover:text-rose-500`}
+                            >
+                              <Trash2 size={17} />
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Add / edit shift dialog */}
       <Dialog
         open={modalOpen}
         onOpenChange={(open) => {
@@ -721,41 +651,45 @@ export default function WorkPage() {
         }}
       >
         <DialogContent
-          className="max-h-[90vh] max-w-lg overflow-y-auto border-base-300 bg-base-100 p-0 text-base-content"
-          onEscapeKeyDown={(event) => {
-            if (saving) event.preventDefault();
+          className="max-w-md"
+          onOpenAutoFocus={(event) => {
+            // On phones, focusing the title would open the keyboard over the
+            // form. Focus the dialog itself; on desktop keep the default.
+            if (window.matchMedia("(pointer: coarse)").matches) {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement).focus();
+            }
           }}
-          onPointerDownOutside={(event) => {
-            if (saving) event.preventDefault();
-          }}
-          showCloseButton={!saving}
         >
-          <DialogHeader className="border-b border-base-300 p-6">
+          <DialogHeader>
             <DialogTitle className="text-xl">
-              {editingShift ? "Edit shift" : "Add a work shift"}
+              {editingShift ? "Edit shift" : "Add shift"}
             </DialogTitle>
 
-            <DialogDescription className="text-sm text-base-content/50">
-              Enter your work details below.
+            <DialogDescription>
+              {editingShift
+                ? "Change the details of this upcoming shift."
+                : "Plan a shift. You can complete it once the work is done."}
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <FormField label="Shift title" htmlFor="shift-title" required>
               <input
                 id="shift-title"
                 type="text"
                 required
-                placeholder="e.g. Part-time Developer"
+                maxLength={100}
+                placeholder="e.g. Café evening shift"
                 value={form.title}
                 onChange={(event) =>
                   handleFormChange("title", event.target.value)
                 }
-                className={inputClass}
+                className={inputClasses}
               />
             </FormField>
 
-            <FormField label="Work date" htmlFor="shift-date" required>
+            <FormField label="Date" htmlFor="shift-date" required>
               <input
                 id="shift-date"
                 type="date"
@@ -764,104 +698,96 @@ export default function WorkPage() {
                 onChange={(event) =>
                   handleFormChange("date", event.target.value)
                 }
-                className={inputClass}
+                className={inputClasses}
               />
             </FormField>
 
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                label="Duration (hours)"
-                htmlFor="shift-duration"
-                required
-              >
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Hours" htmlFor="shift-duration" required>
                 <input
                   id="shift-duration"
                   type="number"
+                  inputMode="decimal"
                   required
                   min="0.1"
-                  step="0.1"
+                  max="24"
+                  step="0.01"
                   placeholder="6"
                   value={form.durationHours}
                   onChange={(event) =>
                     handleFormChange("durationHours", event.target.value)
                   }
-                  className={inputClass}
+                  className={`${inputClasses} tabular-nums`}
                 />
               </FormField>
 
-              <FormField
-                label="Hourly rate (৳)"
-                htmlFor="shift-rate"
-                required
-              >
+              <FormField label="Rate per hour (BDT)" htmlFor="shift-rate" required>
                 <input
                   id="shift-rate"
                   type="number"
+                  inputMode="decimal"
                   required
                   min="0.01"
+                  max="1000000"
                   step="0.01"
                   placeholder="250"
                   value={form.hourlyRate}
                   onChange={(event) =>
                     handleFormChange("hourlyRate", event.target.value)
                   }
-                  className={inputClass}
+                  className={`${inputClasses} tabular-nums`}
                 />
               </FormField>
             </div>
 
-            <FormField
-              label="Notes"
-              htmlFor="shift-notes"
-              hint="Optional"
-            >
+            <FormField label="Note" htmlFor="shift-notes" hint="Optional">
               <textarea
                 id="shift-notes"
                 rows={3}
-                placeholder="Any additional details..."
+                maxLength={500}
+                placeholder="Anything to remember about this shift"
                 value={form.notes}
                 onChange={(event) =>
                   handleFormChange("notes", event.target.value)
                 }
-                className={`${inputClass} resize-none`}
+                className={`${inputClasses} resize-none`}
               />
             </FormField>
 
-            {expectedEarnings > 0 && (
-              <div className="rounded-xl border border-violet-500/20 bg-violet-500/[0.07] p-4">
-                <p className="text-xs text-base-content/60">
-                  Expected earnings
+            {expectedFromForm > 0 && (
+              <div className="rounded-xl bg-primary/10 px-4 py-3">
+                <p className="text-xs text-base-content/70">
+                  You will earn
                 </p>
-                <p className="mt-1 text-xl font-semibold text-violet-500">
-                  {formatCurrency(expectedEarnings)}
+                <p className="mt-0.5 text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">
+                  {formatMoney(expectedFromForm)}
                 </p>
               </div>
             )}
 
-            <DialogFooter className="border-t border-base-300 pt-5">
+            <DialogFooter className="mt-2">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 disabled={saving}
-                className="rounded-xl border border-base-300 px-4 py-2.5 text-sm font-medium text-base-content/70 transition hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50"
+                className="press min-h-12 rounded-xl border border-base-300 px-5 text-sm font-medium text-base-content/80 transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <SubmitButton
                 isLoading={saving}
-                loadingText="Saving..."
-                className="flex-1"
+                loadingText="Saving…"
+                className="min-h-12 flex-1"
               >
-                <Plus size={17} />
-                {editingShift ? "Save changes" : "Create shift"}
+                {editingShift ? "Save changes" : "Save shift"}
               </SubmitButton>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Complete / Delete Confirmation */}
+      {/* Complete / reopen / delete confirmation */}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={closeConfirmation}
@@ -876,31 +802,39 @@ export default function WorkPage() {
           !selectedShift
             ? "Are you sure you want to continue?"
             : confirmAction === "complete"
-              ? `Complete "${selectedShift.title}"? ${formatCurrency(
+              ? `Complete "${selectedShift.title}"? ${formatMoney(
                   selectedShift.durationHours * selectedShift.hourlyRate
                 )} will be added to your income.`
               : confirmAction === "reopen"
-                ? `Reopen "${selectedShift.title}"? ${formatCurrency(
+                ? `Reopen "${selectedShift.title}"? ${formatMoney(
                     selectedShift.durationHours * selectedShift.hourlyRate
-                  )} will be removed from your income and the shift will be scheduled again.`
+                  )} will be removed from your income and the shift will be upcoming again.`
                 : selectedShift.status === "completed"
-                  ? `Delete "${selectedShift.title}"? Its ${formatCurrency(
+                  ? `Delete "${selectedShift.title}"? Its ${formatMoney(
                       selectedShift.durationHours * selectedShift.hourlyRate
-                    )} earnings will also be removed from your balance. This action cannot be undone.`
-                  : `Are you sure you want to delete "${selectedShift.title}"? This action cannot be undone.`
+                    )} earnings will also be removed from your balance. You can't undo this.`
+                  : `Delete "${selectedShift.title}"? You can't undo this.`
         }
         confirmText={
           confirmAction === "complete"
-            ? "Complete Shift"
+            ? "Complete shift"
             : confirmAction === "reopen"
-              ? "Reopen Shift"
-              : "Delete Shift"
+              ? "Reopen shift"
+              : "Delete shift"
         }
-        cancelText="Cancel"
+        cancelText={confirmAction === "complete" ? "Not yet" : "Keep it"}
         onConfirm={handleConfirmedAction}
         isLoading={actionLoading}
         variant={confirmAction === "complete" ? "default" : "danger"}
       />
     </div>
+  );
+}
+
+export default function WorkPage() {
+  return (
+    <Suspense fallback={null}>
+      <WorkContent />
+    </Suspense>
   );
 }
