@@ -31,7 +31,7 @@ import {
 import { apiRequest } from "@/lib/api";
 
 const navigation = [
-  { name: "Overview", href: "/home", icon: LayoutDashboard },
+  { name: "Home", href: "/home", icon: LayoutDashboard },
   { name: "Balance", href: "/balance", icon: Wallet },
   { name: "Work", href: "/work", icon: BriefcaseBusiness },
   { name: "Study", href: "/study", icon: BookOpen },

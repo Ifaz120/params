@@ -12,6 +12,8 @@ type SegmentedControlProps<T extends string> = {
   onChange: (value: T) => void;
   // Optional per-option colour classes for the selected state.
   activeClassName?: Partial<Record<T, string>>;
+  // Tighter padding and 13px (0.8125rem) text, for rows with four or more options on a phone.
+  dense?: boolean;
 };
 
 // A row of mutually exclusive choices (filters, income/expense, and similar).
@@ -21,6 +23,7 @@ export default function SegmentedControl<T extends string>({
   value,
   onChange,
   activeClassName,
+  dense = false,
 }: SegmentedControlProps<T>) {
   return (
     <div
@@ -38,7 +41,9 @@ export default function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(option.value)}
-            className={`press min-h-10 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`press min-h-10 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              dense ? "px-1.5 text-[0.8125rem] sm:px-3 sm:text-sm" : "px-3 text-sm"
+            } ${
               selected
                 ? (activeClassName?.[option.value] ??
                   "bg-base-100 text-base-content shadow-sm")
