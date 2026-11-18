@@ -156,10 +156,10 @@ export const fixes: Qa[] = [
     ],
   },
   {
-    q: "Amounts still show BDT, or times look wrong",
+    q: "Amounts show the wrong currency, or today looks wrong",
     a: [
-      "Your currency and timezone are saved in Settings, but the pages do not use them yet. Amounts show as BDT for now, and nothing is ever converted.",
-      "Using your own currency and timezone everywhere is planned.",
+      "Open Settings, then Region, and check your country, currency and timezone. Every page uses them as soon as you save. Until you choose a currency, amounts show as BDT.",
+      "Changing the currency only changes the label: nothing is ever converted. Your timezone decides what counts as today (for Today, overdue and Next up). Times you type on an event or class stay exactly as you typed them.",
     ],
   },
 ];

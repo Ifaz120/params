@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { useFormatters } from "@/hooks/useFormatters";
 import EmptyState from "@/components/ui/empty-state";
 import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
@@ -53,6 +54,7 @@ export default function AssignmentsTab({
   onEdit,
   onDelete,
 }: AssignmentsTabProps) {
+  const today = useFormatters().todayKey();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
 
@@ -77,9 +79,11 @@ export default function AssignmentsTab({
 
   // Overdue first, then the rest of what is left, then what is done.
   const sections = useMemo(() => {
-    const overdue = filtered.filter(isOverdue).sort(byUrgency);
+    const overdue = filtered
+      .filter((a) => isOverdue(a, today))
+      .sort(byUrgency);
     const todo = filtered
-      .filter((a) => a.status === "pending" && !isOverdue(a))
+      .filter((a) => a.status === "pending" && !isOverdue(a, today))
       .sort(byUrgency);
     const done = filtered
       .filter((a) => a.status === "completed")
@@ -90,7 +94,7 @@ export default function AssignmentsTab({
       { key: "todo", label: "To do", items: todo },
       { key: "done", label: "Done", items: done },
     ].filter((section) => section.items.length > 0);
-  }, [filtered]);
+  }, [filtered, today]);
 
   const hasFilters = filter !== "all" || search.trim() !== "";
 
@@ -215,7 +219,8 @@ function AssignmentRow({
   onDelete: () => void;
 }) {
   const done = assignment.status === "completed";
-  const overdue = isOverdue(assignment);
+  const fmt = useFormatters();
+  const overdue = isOverdue(assignment, fmt.todayKey());
   const courseName = getCourseName(assignment.courseId);
 
   return (
@@ -262,7 +267,7 @@ function AssignmentRow({
             }`}
           >
             <CalendarDays size={13} aria-hidden="true" />
-            {formatDue(assignment)}
+            {formatDue(assignment, fmt)}
           </span>
 
           <span className="flex items-center gap-1.5">

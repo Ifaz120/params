@@ -17,6 +17,10 @@ function subscribe(onChange: () => void) {
 // bottom, so toasts are lifted above it with a 16px gap.
 const aboveTabBar = "calc(5rem + env(safe-area-inset-bottom, 0px))";
 
+// On wide screens toasts appear at the top right, just under the 76px top bar
+// (so the bell and avatar stay uncovered) with a 12px gap.
+const belowTopBar = { top: "5.5rem", right: "1.5rem" };
+
 export default function ThemedToaster() {
   const { resolvedTheme } = useTheme();
 
@@ -26,16 +30,16 @@ export default function ThemedToaster() {
     () => true
   );
 
-  const offset = isDesktop ? undefined : { bottom: aboveTabBar };
+  const offset = isDesktop ? belowTopBar : { bottom: aboveTabBar };
 
   return (
     <Toaster
       theme={resolvedTheme}
-      position="bottom-right"
+      position={isDesktop ? "top-right" : "bottom-right"}
       richColors
       closeButton
       offset={offset}
-      mobileOffset={offset}
+      mobileOffset={{ bottom: aboveTabBar }}
     />
   );
 }

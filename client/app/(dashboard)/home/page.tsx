@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/app/context/AuthContext";
+import { useFormatters } from "@/hooks/useFormatters";
 
 type Summary = {
   income: number;
@@ -85,25 +86,6 @@ function getDateKey(date: Date) {
   const day = String(date.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
-}
-
-function getLocalDate(date: string) {
-  return new Date(`${date}T12:00:00`);
-}
-
-function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("en-BD", {
-    style: "currency",
-    currency: "BDT",
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
-
-function formatDate(date: string) {
-  return getLocalDate(date).toLocaleDateString("en-BD", {
-    day: "numeric",
-    month: "short",
-  });
 }
 
 function getGreeting(hour: number) {
@@ -193,6 +175,9 @@ function RowSkeleton({ count = 3 }: { count?: number }) {
 
 export default function Home() {
   const { user } = useAuth();
+  // Money, dates and "now" follow the saved currency, country and timezone.
+  const fmt = useFormatters();
+  const { formatMoney, formatShortDate } = fmt;
 
   const [summary, setSummary] = useState<Summary>({
     income: 0,
@@ -211,13 +196,13 @@ export default function Home() {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    const tick = () => setNow(new Date());
+    const tick = () => setNow(fmt.now());
     tick();
     const timer = setInterval(tick, 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [fmt]);
 
-  const today = getDateKey(now ?? new Date());
+  const today = getDateKey(now ?? fmt.now());
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
@@ -361,7 +346,7 @@ export default function Home() {
           </h1>
           <p className="mt-1 text-sm text-base-content/65">
             {now
-              ? now.toLocaleDateString("en-BD", {
+              ? now.toLocaleDateString(fmt.locale, {
                   weekday: "long",
                   day: "numeric",
                   month: "long",
@@ -630,7 +615,7 @@ export default function Home() {
                             }`}
                           >
                             {assignment.dueDate
-                              ? `${overdue ? "Was due" : "Due"} ${formatDate(
+                              ? `${overdue ? "Was due" : "Due"} ${formatShortDate(
                                   assignment.dueDate
                                 )}`
                               : "No due date"}
@@ -667,7 +652,7 @@ export default function Home() {
             <div className="h-9 w-44 animate-pulse rounded bg-base-300" />
           ) : (
             <p className="break-words text-3xl font-bold tabular-nums tracking-tight">
-              {formatCurrency(summary.balance)}
+              {formatMoney(summary.balance)}
             </p>
           )}
 
@@ -675,13 +660,13 @@ export default function Home() {
             <div className="rounded-xl bg-emerald-500/10 px-3 py-2.5">
               <p className="text-xs text-base-content/65">Income</p>
               <p className="mt-0.5 break-words text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                {loading ? " " : formatCurrency(summary.income)}
+                {loading ? " " : formatMoney(summary.income)}
               </p>
             </div>
             <div className="rounded-xl bg-rose-500/10 px-3 py-2.5">
               <p className="text-xs text-base-content/65">Expenses</p>
               <p className="mt-0.5 break-words text-sm font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                {loading ? " " : formatCurrency(summary.expense)}
+                {loading ? " " : formatMoney(summary.expense)}
               </p>
             </div>
           </div>
@@ -740,7 +725,7 @@ export default function Home() {
                         {transaction.category}
                       </p>
                       <p className="truncate text-xs text-base-content/65">
-                        {formatDate(transaction.date)}
+                        {formatShortDate(transaction.date)}
                         {transaction.description
                           ? ` · ${transaction.description}`
                           : ""}
@@ -755,7 +740,7 @@ export default function Home() {
                       }`}
                     >
                       {isIncome ? "+" : "−"}
-                      {formatCurrency(transaction.amount)}
+                      {formatMoney(transaction.amount)}
                     </p>
                   </li>
                 );

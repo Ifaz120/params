@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
+import { useFormatters } from "@/hooks/useFormatters";
 
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import ErrorState from "@/components/ui/error-state";
@@ -28,7 +29,6 @@ import {
   emptyEntry,
   getCourseId,
   isOverdue,
-  todayKey,
   type ApiResult,
   type Assignment,
   type AssignmentForm,
@@ -49,6 +49,11 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 export default function StudyPage() {
+  // "Today" follows the saved timezone.
+  const fmt = useFormatters();
+  const today = fmt.todayKey();
+  const todayWeekday = fmt.now().getDay();
+
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
   // Skeletons only on the first load; a refresh keeps the content on screen.
@@ -68,7 +73,7 @@ export default function StudyPage() {
   const [personalEntries, setPersonalEntries] = useState<RoutineEntry[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
 
-  const [selectedDate, setSelectedDate] = useState(todayKey());
+  const [selectedDate, setSelectedDate] = useState(() => fmt.todayKey());
   const [effectiveEntries, setEffectiveEntries] = useState<ScheduleEntry[]>([]);
   const [scheduleSource, setScheduleSource] = useState<"weekly" | "override">("weekly");
 
@@ -183,9 +188,9 @@ export default function StudyPage() {
       total: assignments.length,
       done,
       pending: assignments.length - done,
-      overdue: assignments.filter(isOverdue).length,
+      overdue: assignments.filter((a) => isOverdue(a, today)).length,
     };
-  }, [assignments]);
+  }, [assignments, today]);
 
   const upcomingAssignments = useMemo(
     () =>
@@ -200,9 +205,9 @@ export default function StudyPage() {
   const todayClasses = useMemo(
     () =>
       academicEntries
-        .filter((entry) => entry.dayOfWeek === new Date().getDay())
+        .filter((entry) => entry.dayOfWeek === todayWeekday)
         .sort((a, b) => a.startTime.localeCompare(b.startTime)),
-    [academicEntries]
+    [academicEntries, todayWeekday]
   );
 
   /* ---------- Courses ---------- */

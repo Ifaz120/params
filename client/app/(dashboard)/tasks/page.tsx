@@ -21,7 +21,8 @@ import {
 
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
-import { dayKey, formatWeekdayDate } from "@/lib/format";
+import { dayKey, type Formatters } from "@/lib/format";
+import { useFormatters } from "@/hooks/useFormatters";
 
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import {
@@ -127,14 +128,10 @@ const selectClasses =
 const iconButton =
   "press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base-content/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
-const getTodayKey = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
-
-const isOverdue = (task: Task) => {
+// `today` is today's "YYYY-MM-DD" in the person's saved timezone.
+const isOverdue = (task: Task, today: string) => {
   if (!task.dueDate || task.status === "completed") return false;
-  return task.dueDate < getTodayKey();
+  return task.dueDate < today;
 };
 
 const getCourseName = (courseId: Task["courseId"]) => {
@@ -143,25 +140,15 @@ const getCourseName = (courseId: Task["courseId"]) => {
 };
 
 // "No deadline", "Due today", "Due tomorrow", or "Due Tue, 18 Nov".
-const formatDue = (task: Task) => {
+const formatDue = (task: Task, fmt: Formatters) => {
   if (!task.dueDate) return "No deadline";
 
   const key = dayKey(task.dueDate);
-  const today = new Date();
-  const tomorrow = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() + 1
-  );
 
-  if (key === getTodayKey()) return "Due today";
-  if (
-    key ===
-    `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`
-  )
-    return "Due tomorrow";
+  if (key === fmt.todayKey()) return "Due today";
+  if (key === fmt.tomorrowKey()) return "Due tomorrow";
 
-  return `${isOverdue(task) ? "Was due" : "Due"} ${formatWeekdayDate(task.dueDate)}`;
+  return `${isOverdue(task, fmt.todayKey()) ? "Was due" : "Due"} ${fmt.formatWeekdayDate(task.dueDate)}`;
 };
 
 // Soonest deadline first; tasks without one go last; high priority breaks ties.
@@ -178,6 +165,10 @@ const byUrgency = (a: Task, b: Task) => {
 
 // useSearchParams needs a Suspense boundary, so the page is wrapped below.
 function TasksContent() {
+  // "Today" follows the saved timezone.
+  const fmt = useFormatters();
+  const today = fmt.todayKey();
+
   // Home's "Task" shortcut links here with ?new=1 to open the form.
   const openForm = useSearchParams().get("new") === "1";
 
@@ -228,9 +219,9 @@ function TasksContent() {
       total: tasks.length,
       done,
       pending: tasks.length - done,
-      overdue: tasks.filter(isOverdue).length,
+      overdue: tasks.filter((task) => isOverdue(task, today)).length,
     };
-  }, [tasks]);
+  }, [tasks, today]);
 
   const filteredTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -239,7 +230,7 @@ function TasksContent() {
       const matchesStatus =
         statusFilter === "all" ||
         (statusFilter === "overdue"
-          ? isOverdue(task)
+          ? isOverdue(task, today)
           : task.status === statusFilter);
 
       const matchesCategory =
@@ -257,14 +248,16 @@ function TasksContent() {
         matchesStatus && matchesCategory && matchesPriority && matchesSearch
       );
     });
-  }, [tasks, statusFilter, categoryFilter, priorityFilter, search]);
+  }, [tasks, statusFilter, categoryFilter, priorityFilter, search, today]);
 
   // Overdue first, then the rest of what is left to do, then what is done.
   const sections = useMemo(() => {
-    const overdue = filteredTasks.filter(isOverdue).sort(byUrgency);
+    const overdue = filteredTasks
+      .filter((task) => isOverdue(task, today))
+      .sort(byUrgency);
 
     const todo = filteredTasks
-      .filter((task) => task.status === "pending" && !isOverdue(task))
+      .filter((task) => task.status === "pending" && !isOverdue(task, today))
       .sort(byUrgency);
 
     const done = filteredTasks
@@ -276,7 +269,7 @@ function TasksContent() {
       { key: "todo", label: "To do", items: todo },
       { key: "done", label: "Done", items: done },
     ].filter((section) => section.items.length > 0);
-  }, [filteredTasks]);
+  }, [filteredTasks, today]);
 
   const hasFilters =
     statusFilter !== "all" ||
@@ -831,7 +824,8 @@ function TaskRow({
   onDelete: () => void;
 }) {
   const done = task.status === "completed";
-  const overdue = isOverdue(task);
+  const fmt = useFormatters();
+  const overdue = isOverdue(task, fmt.todayKey());
   const courseName = getCourseName(task.courseId);
 
   return (
@@ -880,7 +874,7 @@ function TaskRow({
             }`}
           >
             <CalendarDays size={13} aria-hidden="true" />
-            {formatDue(task)}
+            {formatDue(task, fmt)}
           </span>
 
           <span className="flex items-center gap-1.5">

@@ -13,6 +13,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
+import { useFormatters } from "@/hooks/useFormatters";
 
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import ErrorState from "@/components/ui/error-state";
@@ -30,7 +31,6 @@ import {
   dateKey,
   emptyForm,
   filterOptions,
-  formatMonth,
   getEventFilter,
   getMonthDays,
   getMonthRange,
@@ -46,8 +46,11 @@ function CalendarContent() {
   // Home's "Event" shortcut links here with ?new=1 to open the form.
   const openForm = useSearchParams().get("new") === "1";
 
-  const [currentMonth, setCurrentMonth] = useState(() => new Date());
-  const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
+  // "Today" follows the saved timezone.
+  const { now, formatMonth } = useFormatters();
+
+  const [currentMonth, setCurrentMonth] = useState(() => now());
+  const [selectedDate, setSelectedDate] = useState(() => dateKey(now()));
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterValue>("all");
 
@@ -68,7 +71,7 @@ function CalendarContent() {
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [form, setForm] = useState<EventForm>(() => ({
     ...emptyForm,
-    date: dateKey(new Date()),
+    date: dateKey(now()),
   }));
 
   const monthRange = useMemo(() => getMonthRange(currentMonth), [currentMonth]);
@@ -121,7 +124,7 @@ function CalendarContent() {
     [eventsByDay, selectedDate]
   );
 
-  const todayKey = dateKey(new Date());
+  const todayKey = dateKey(now());
 
   function changeMonth(amount: number) {
     const next = new Date(
@@ -132,7 +135,7 @@ function CalendarContent() {
     setCurrentMonth(next);
 
     // Keep a day selected that belongs to the month on screen.
-    const today = new Date();
+    const today = now();
     const hasToday =
       next.getFullYear() === today.getFullYear() &&
       next.getMonth() === today.getMonth();
@@ -140,7 +143,7 @@ function CalendarContent() {
   }
 
   function goToToday() {
-    const today = new Date();
+    const today = now();
     setCurrentMonth(today);
     setSelectedDate(dateKey(today));
   }

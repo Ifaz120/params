@@ -1,10 +1,10 @@
 "use client";
 
+import { useFormatters } from "@/hooks/useFormatters";
 import {
   type CalendarEvent,
   dateKey,
   eventKey,
-  formatLongDate,
   getEventColor,
   legend,
   sortByTime,
@@ -31,7 +31,8 @@ export default function MonthGrid({
   onSelect,
   refreshing = false,
 }: MonthGridProps) {
-  const todayKey = dateKey(new Date());
+  const { now, formatLongDate } = useFormatters();
+  const todayKey = dateKey(now());
 
   return (
     <div>

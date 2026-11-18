@@ -1,5 +1,6 @@
 import { CalendarDays, ClipboardList, Plus } from "lucide-react";
 
+import { useFormatters } from "@/hooks/useFormatters";
 import EmptyState from "@/components/ui/empty-state";
 
 import {
@@ -38,6 +39,7 @@ export default function OverviewTab({
   onOpenAssignments,
   onOpenRoutine,
 }: OverviewTabProps) {
+  const fmt = useFormatters();
   const donePercent =
     totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
@@ -181,12 +183,12 @@ export default function OverviewTab({
                     </p>
                     <p
                       className={`mt-0.5 text-sm ${
-                        isOverdue(assignment)
+                        isOverdue(assignment, fmt.todayKey())
                           ? `font-medium ${overdueText}`
                           : "text-base-content/70"
                       }`}
                     >
-                      {formatDue(assignment)}
+                      {formatDue(assignment, fmt)}
                     </p>
                   </div>
 

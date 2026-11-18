@@ -1,4 +1,4 @@
-import { dayKey, formatWeekdayDate } from "@/lib/format";
+import { dayKey, type Formatters } from "@/lib/format";
 
 export type Tab = "overview" | "assignments" | "courses" | "routine";
 export type RoutineType = "academic" | "personal";
@@ -109,11 +109,6 @@ export const DAYS = [
 
 export const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export const todayKey = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
-
 // Selected-state colours for the priority picker (same as Tasks).
 export const priorityActive: Record<AssignmentPriority, string> = {
   low: "bg-emerald-500/15 text-emerald-700 shadow-sm dark:text-emerald-300",
@@ -155,24 +150,23 @@ export const getCourseId = (courseId?: Course | string | null) => {
   return typeof courseId === "string" ? courseId : courseId._id;
 };
 
-export const isOverdue = (assignment: Assignment) =>
+// `today` is today's "YYYY-MM-DD" in the person's saved timezone
+// (`useFormatters().todayKey()`).
+export const isOverdue = (assignment: Assignment, today: string) =>
   !!assignment.dueDate &&
   assignment.status === "pending" &&
-  assignment.dueDate < todayKey();
+  assignment.dueDate < today;
 
-export const formatDue = (assignment: Assignment) => {
+export const formatDue = (assignment: Assignment, fmt: Formatters) => {
   const due = assignment.dueDate;
   if (!due) return "No due date";
 
   const key = dayKey(due);
-  const now = new Date();
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const tomorrowKey = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
 
-  if (key === todayKey()) return "Due today";
-  if (key === tomorrowKey) return "Due tomorrow";
+  if (key === fmt.todayKey()) return "Due today";
+  if (key === fmt.tomorrowKey()) return "Due tomorrow";
 
-  return `${isOverdue(assignment) ? "Was due" : "Due"} ${formatWeekdayDate(due)}`;
+  return `${isOverdue(assignment, fmt.todayKey()) ? "Was due" : "Due"} ${fmt.formatWeekdayDate(due)}`;
 };
 
 const priorityRank: Record<AssignmentPriority, number> = {

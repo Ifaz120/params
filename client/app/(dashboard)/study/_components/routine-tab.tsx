@@ -9,7 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { formatWeekdayDate } from "@/lib/format";
+import { useFormatters } from "@/hooks/useFormatters";
 import EmptyState from "@/components/ui/empty-state";
 import { inputClasses } from "@/components/ui/field-styles";
 import SegmentedControl from "@/components/ui/segmented-control";
@@ -71,7 +71,8 @@ export default function RoutineTab({
   onSaveOverride,
   onRestoreWeekly,
 }: RoutineTabProps) {
-  const today = new Date().getDay();
+  const { formatWeekdayDate, now } = useFormatters();
+  const today = now().getDay();
   const [day, setDay] = useState(today);
 
   const dayEntries = entries

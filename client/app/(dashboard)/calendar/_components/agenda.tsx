@@ -2,10 +2,10 @@
 
 import { CalendarDays, ChevronRight, Plus } from "lucide-react";
 import EmptyState from "@/components/ui/empty-state";
+import { useFormatters } from "@/hooks/useFormatters";
 import {
   type CalendarEvent,
   eventKey,
-  formatAgendaDate,
   formatTimeRange,
   getEventColor,
   getSourceLabel,
@@ -35,6 +35,7 @@ export default function Agenda({
   onAdd,
   onOpen,
 }: AgendaProps) {
+  const { formatAgendaDate } = useFormatters();
   const count = events.length;
 
   return (

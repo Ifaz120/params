@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Check, CalendarDays, Clock, Pencil, Trash2 } from "lucide-react";
+import { useFormatters } from "@/hooks/useFormatters";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,6 @@ import {
   type EventForm,
   categoryChoices,
   colorChoices,
-  formatLongDate,
   formatTimeRange,
   getEventColor,
   getSourceHref,
@@ -264,6 +264,7 @@ export function EventDetailsDialog({
   onEdit,
   onDelete,
 }: EventDetailsDialogProps) {
+  const { formatLongDate } = useFormatters();
   const source = event ? getSourceHref(event) : null;
 
   return (

@@ -119,27 +119,8 @@ export function getMonthDays(startDate: string, endDate: string) {
   return days;
 }
 
-export function formatLongDate(key: string) {
-  return keyToDate(key).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-// "Tuesday, 18 Nov" style short line for the agenda heading.
-export function formatAgendaDate(key: string) {
-  return keyToDate(key).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-}
-
-export function formatMonth(date: Date) {
-  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
+// Long dates and the month title follow the saved country: see
+// `useFormatters()` (formatLongDate, formatAgendaDate, formatMonth).
 
 // --- events ----------------------------------------------------------------
 

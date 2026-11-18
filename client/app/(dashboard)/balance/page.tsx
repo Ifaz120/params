@@ -13,7 +13,8 @@ import {
 
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
-import { dayKey, formatDayLabel, formatMoney } from "@/lib/format";
+import { dayKey } from "@/lib/format";
+import { useFormatters } from "@/hooks/useFormatters";
 
 import {
   Dialog,
@@ -76,18 +77,12 @@ type Filter = "all" | TransactionType;
 // refuses to delete it here (409); the shift owns it. See ADR 0003.
 const SHIFT_EARNINGS_CATEGORY = "Work earnings";
 
-const getToday = () => {
-  const now = new Date();
-
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
-
-const createInitialForm = (): TransactionForm => ({
+const createInitialForm = (today: string): TransactionForm => ({
   type: "expense",
   amount: "",
   category: "",
   description: "",
-  date: getToday(),
+  date: today,
 });
 
 const categories: Record<TransactionType, string[]> = {
@@ -114,6 +109,9 @@ const incomeText = "text-emerald-600 dark:text-emerald-400";
 const expenseText = "text-rose-600 dark:text-rose-400";
 
 export default function BalancePage() {
+  // Money and dates follow the saved currency, country and timezone.
+  const { formatMoney, formatDayLabel, todayKey, currency } = useFormatters();
+
   const [summary, setSummary] = useState<Summary>({
     income: 0,
     expense: 0,
@@ -128,7 +126,9 @@ export default function BalancePage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState<TransactionForm>(createInitialForm);
+  const [form, setForm] = useState<TransactionForm>(() =>
+    createInitialForm(todayKey())
+  );
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [transactionToDelete, setTransactionToDelete] =
@@ -173,7 +173,7 @@ export default function BalancePage() {
   // Open transaction modal.
   const openModal = (type: TransactionType) => {
     setForm({
-      ...createInitialForm(),
+      ...createInitialForm(todayKey()),
       type,
     });
 
@@ -209,7 +209,7 @@ export default function BalancePage() {
       });
 
       setModalOpen(false);
-      setForm(createInitialForm());
+      setForm(createInitialForm(todayKey()));
 
       notify.success("Transaction added.");
 
@@ -292,7 +292,7 @@ export default function BalancePage() {
     }
 
     return result;
-  }, [filteredTransactions]);
+  }, [filteredTransactions, formatDayLabel]);
 
   const hasFilters = filter !== "all" || search.trim() !== "";
 
@@ -592,7 +592,7 @@ export default function BalancePage() {
               }}
             />
 
-            <FormField label="Amount (BDT)" htmlFor="transaction-amount" required>
+            <FormField label={`Amount (${currency})`} htmlFor="transaction-amount" required>
               <input
                 id="transaction-amount"
                 type="number"

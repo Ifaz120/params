@@ -14,7 +14,7 @@ import {
 
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
-import { formatHours, formatMoney, formatWeekdayDate } from "@/lib/format";
+import { useFormatters } from "@/hooks/useFormatters";
 
 import {
   Dialog,
@@ -58,14 +58,9 @@ type ShiftForm = {
 type FilterType = "all" | "scheduled" | "completed";
 type ConfirmAction = "complete" | "reopen" | "delete";
 
-const getToday = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
-
-const createInitialForm = (): ShiftForm => ({
+const createInitialForm = (today: string): ShiftForm => ({
   title: "",
-  date: getToday(),
+  date: today,
   durationHours: "",
   hourlyRate: "",
   notes: "",
@@ -85,6 +80,9 @@ const iconButton =
 
 // useSearchParams needs a Suspense boundary, so the page is wrapped below.
 function WorkContent() {
+  // Money and dates follow the saved currency, country and timezone.
+  const { formatHours, formatMoney, formatWeekdayDate, todayKey, currency } =
+    useFormatters();
   // Home's "Add shift" shortcut links here with ?new=1 to open the form.
   const openForm = useSearchParams().get("new") === "1";
 
@@ -99,7 +97,9 @@ function WorkContent() {
 
   const [modalOpen, setModalOpen] = useState(openForm);
   const [editingShift, setEditingShift] = useState<WorkShift | null>(null);
-  const [form, setForm] = useState<ShiftForm>(createInitialForm);
+  const [form, setForm] = useState<ShiftForm>(() =>
+    createInitialForm(todayKey())
+  );
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>("delete");
@@ -190,7 +190,7 @@ function WorkContent() {
 
   const openCreateModal = () => {
     setEditingShift(null);
-    setForm(createInitialForm());
+    setForm(createInitialForm(todayKey()));
     setModalOpen(true);
   };
 
@@ -260,7 +260,7 @@ function WorkContent() {
 
       setModalOpen(false);
       setEditingShift(null);
-      setForm(createInitialForm());
+      setForm(createInitialForm(todayKey()));
 
       await fetchShifts();
     } catch (err) {
@@ -721,7 +721,7 @@ function WorkContent() {
                 />
               </FormField>
 
-              <FormField label="Rate per hour (BDT)" htmlFor="shift-rate" required>
+              <FormField label={`Rate per hour (${currency})`} htmlFor="shift-rate" required>
                 <input
                   id="shift-rate"
                   type="number"
