@@ -8,25 +8,15 @@ const {
   createCourseSchema,
   updateCourseSchema,
 } = require("../validation/courseSchema");
+const {
+  saveRoutineSchema,
+  saveOverrideSchema,
+  updateRoutineEntrySchema,
+  timesAreValid,
+} = require("../validation/routineSchema");
 const { sendValidationError } = require("../validation/validate");
 
 // ---------- Helpers ----------
-
-const isValidTime = (time) =>
-  typeof time === "string" &&
-  /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-
-const validateTimes = (startTime = "", endTime = "") => {
-  if (!startTime && !endTime) return true;
-
-  if (!startTime || !endTime) return false;
-
-  if (!isValidTime(startTime) || !isValidTime(endTime)) {
-    return false;
-  }
-
-  return startTime < endTime;
-};
 
 const validateCourseOwnership = async (courseId, userId) => {
   if (!courseId) return true;
@@ -41,27 +31,15 @@ const validateCourseOwnership = async (courseId, userId) => {
   return Boolean(course);
 };
 
-const validateRoutineEntries = async (entries, userId) => {
-  if (!Array.isArray(entries)) return "Entries must be an array.";
+// Every course an entry points to must belong to this user. Shape and
+// length checks are done by the Zod schemas in validation/routineSchema.js.
+const validateEntriesCourses = async (entries, userId) => {
+  const courseIds = [
+    ...new Set(entries.map((entry) => entry.courseId).filter(Boolean)),
+  ];
 
-  for (const entry of entries) {
-    if (!entry.title?.trim()) {
-      return "Every routine entry needs a title.";
-    }
-
-    if (
-      !Number.isInteger(entry.dayOfWeek) ||
-      entry.dayOfWeek < 0 ||
-      entry.dayOfWeek > 6
-    ) {
-      return "Invalid day of week. Use 0 (Sunday) to 6 (Saturday).";
-    }
-
-    if (!validateTimes(entry.startTime, entry.endTime)) {
-      return "Provide both valid start and end times, with end time later than start time.";
-    }
-
-    if (!(await validateCourseOwnership(entry.courseId, userId))) {
+  for (const courseId of courseIds) {
+    if (!(await validateCourseOwnership(courseId, userId))) {
       return "One or more selected courses are invalid.";
     }
   }
@@ -69,25 +47,9 @@ const validateRoutineEntries = async (entries, userId) => {
   return null;
 };
 
-const validateOverrideEntries = async (entries, userId) => {
-  if (!Array.isArray(entries)) return "Entries must be an array.";
-
-  for (const entry of entries) {
-    if (!entry.title?.trim()) {
-      return "Every routine entry needs a title.";
-    }
-
-    if (!validateTimes(entry.startTime, entry.endTime)) {
-      return "Provide both valid start and end times, with end time later than start time.";
-    }
-
-    if (!(await validateCourseOwnership(entry.courseId, userId))) {
-      return "One or more selected courses are invalid.";
-    }
-  }
-
-  return null;
-};
+// Entries ready to store: a missing course becomes null.
+const withCourseDefault = (entries) =>
+  entries.map((entry) => ({ ...entry, courseId: entry.courseId ?? null }));
 
 const validRoutineType = (type) =>
   ["academic", "personal"].includes(type);
@@ -278,7 +240,6 @@ const getRoutine = async (req, res) => {
 const saveRoutine = async (req, res) => {
   try {
     const { type } = req.params;
-    const { entries } = req.body;
 
     if (!validRoutineType(type)) {
       return res.status(400).json({
@@ -287,7 +248,15 @@ const saveRoutine = async (req, res) => {
       });
     }
 
-    const validationError = await validateRoutineEntries(
+    const parsed = saveRoutineSchema.safeParse(req.body ?? {});
+
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
+    }
+
+    const entries = withCourseDefault(parsed.data.entries);
+
+    const validationError = await validateEntriesCourses(
       entries,
       req.user.id
     );
@@ -370,54 +339,31 @@ const updateRoutineEntry = async (req, res) => {
       });
     }
 
-    const allowedFields = [
-      "title",
-      "courseId",
-      "dayOfWeek",
-      "startTime",
-      "endTime",
-      "notes",
-    ];
+    const parsed = updateRoutineEntrySchema.safeParse(req.body ?? {});
 
-    const updatedEntry = {
-      ...entry.toObject(),
-      ...Object.fromEntries(
-        allowedFields
-          .filter((field) => req.body[field] !== undefined)
-          .map((field) => [field, req.body[field]])
-      ),
-    };
-
-    if (!updatedEntry.title?.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Entry title is required.",
-      });
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
     }
 
-    if (
-      !Number.isInteger(updatedEntry.dayOfWeek) ||
-      updatedEntry.dayOfWeek < 0 ||
-      updatedEntry.dayOfWeek > 6
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid day of week.",
-      });
-    }
+    // Only the fields that were sent change; the rest stay as stored.
+    const changes = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, value]) => value !== undefined)
+    );
 
-    if (!validateTimes(updatedEntry.startTime, updatedEntry.endTime)) {
+    const updatedEntry = { ...entry.toObject(), ...changes };
+
+    if (!timesAreValid(updatedEntry.startTime, updatedEntry.endTime)) {
       return res.status(400).json({
         success: false,
         message: "Provide both valid times, with end time later than start time.",
       });
     }
 
+    // A course that was sent must belong to this user. A course that is only
+    // stored on the entry is left alone (it may have been deleted since).
     if (
-      !(await validateCourseOwnership(
-        updatedEntry.courseId,
-        req.user.id
-      ))
+      changes.courseId &&
+      !(await validateCourseOwnership(changes.courseId, req.user.id))
     ) {
       return res.status(400).json({
         success: false,
@@ -531,7 +477,6 @@ const getRoutineOverride = async (req, res) => {
 const saveRoutineOverride = async (req, res) => {
   try {
     const { type, date } = req.params;
-    const { entries } = req.body;
 
     if (!validRoutineType(type) || !validDateKey(date)) {
       return res.status(400).json({
@@ -540,7 +485,15 @@ const saveRoutineOverride = async (req, res) => {
       });
     }
 
-    const validationError = await validateOverrideEntries(
+    const parsed = saveOverrideSchema.safeParse(req.body ?? {});
+
+    if (!parsed.success) {
+      return sendValidationError(res, parsed.error);
+    }
+
+    const entries = withCourseDefault(parsed.data.entries);
+
+    const validationError = await validateEntriesCourses(
       entries,
       req.user.id
     );
