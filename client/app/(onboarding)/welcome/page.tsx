@@ -1,9 +1,10 @@
 "use client";
 
+import Logo from "@/components/Logo";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { Field, TextInput } from "@/components/settings/formControls";
 import RegionalFields, { type Regional } from "@/components/settings/RegionalFields";
@@ -91,10 +92,7 @@ export default function WelcomePage() {
         className="relative w-full max-w-xl rounded-3xl border border-base-300 bg-base-100 p-6 shadow-2xl sm:p-10"
       >
         <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 to-purple-700 shadow-lg shadow-violet-600/30">
-            <Sparkles size={24} className="text-white" />
-          </div>
-          <span className="text-2xl font-bold tracking-tight">Params</span>
+          <Logo height={44} />
         </div>
 
         <p className="mb-3 text-sm font-medium text-violet-500">LET&apos;S SET UP YOUR SPACE</p>

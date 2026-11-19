@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Wallet } from "lucide-react";
+import Logo from "@/components/Logo";
 
 // Shared shell for the public legal pages (privacy policy, terms).
 // Server-rendered, no data loading, no login needed. Uses the theme tokens so
@@ -21,16 +21,8 @@ export function LegalPage({
     <div className="min-h-dvh bg-base-100 text-base-content">
       <header className="border-b border-base-300">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href="/" className="flex min-h-11 items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-content"
-            >
-              <Wallet size={19} />
-            </span>
-            <span className="text-lg font-bold tracking-tight">
-              params<span className="text-primary">.</span>
-            </span>
+          <Link href="/" aria-label="Params home" className="flex min-h-11 items-center">
+            <Logo height={36} />
           </Link>
 
           <nav aria-label="Legal pages" className="flex items-center gap-1 text-sm">

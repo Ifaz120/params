@@ -1,6 +1,7 @@
 
 "use client";
 
+import Logo from "@/components/Logo";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,7 +22,6 @@ import {
   Search,
   Sun,
   Moon,
-  Sparkles,
   X,
   ChevronRight,
   Ellipsis,
@@ -138,9 +138,7 @@ export default function SideNav({
             className="flex items-center gap-3"
             onClick={closeMobileMenu}
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 to-purple-700 shadow-lg shadow-violet-600/30">
-              <Sparkles size={24} className="text-white" />
-            </div>
+            <Logo variant="mark" height={44} />
 
             <div>
               <h1 className="text-2xl font-bold tracking-tight">
@@ -327,10 +325,7 @@ export default function SideNav({
               aria-label="Params home"
               className="flex items-center gap-2.5 lg:hidden"
             >
-              <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-400 to-purple-700 shadow-md shadow-violet-600/30">
-                <Sparkles size={18} className="text-white" aria-hidden />
-              </span>
-              <span className="text-lg font-bold tracking-tight">Params</span>
+              <Logo height={32} />
             </Link>
 
             <div

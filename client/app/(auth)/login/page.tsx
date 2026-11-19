@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import BackButton from "@/components/auth/BackButton";
-import { Wallet, Sparkles, Check } from "lucide-react";
+import Logo from "@/components/Logo";
+import { Sparkles, Check } from "lucide-react";
 
 export default function LoginPage() {
   const [googleError, setGoogleError] = useState("");
@@ -25,14 +26,8 @@ export default function LoginPage() {
 
           <div className="absolute w-80 h-80 bg-violet-600/20 blur-[100px] rounded-full top-1/3 -left-20" />
 
-          <Link href="/" className="relative flex items-center gap-3 w-fit">
-            <div className="w-11 h-11 rounded-xl bg-violet-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
-              <Wallet size={23} />
-            </div>
-
-            <span className="text-2xl font-bold tracking-tight">
-              params<span className="text-violet-400">.</span>
-            </span>
+          <Link href="/" aria-label="Params home" className="relative block w-fit">
+            <Logo on="dark" height={44} />
           </Link>
 
           <div className="relative max-w-md">
@@ -85,14 +80,8 @@ export default function LoginPage() {
             <BackButton />
 
             {/* Mobile logo */}
-            <Link href="/" className="lg:hidden flex items-center gap-2 mb-10 w-fit">
-              <div className="w-9 h-9 rounded-lg bg-violet-500 flex items-center justify-center">
-                <Wallet size={20} />
-              </div>
-
-              <span className="text-xl font-bold">
-                params<span className="text-violet-400">.</span>
-              </span>
+            <Link href="/" aria-label="Params home" className="lg:hidden block mb-10 w-fit">
+              <Logo on="dark" height={36} />
             </Link>
 
             <div className="mb-9">

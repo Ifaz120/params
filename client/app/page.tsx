@@ -23,6 +23,7 @@ import {
   Flame,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 
 const features = [
   {
@@ -185,12 +186,7 @@ export default function LandingPage() {
             className="flex items-center gap-3"
             onClick={closeMobileMenu}
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600 shadow-lg shadow-violet-600/20">
-              <Wallet size={21} className="text-white" />
-            </div>
-            <span className="text-2xl font-bold tracking-tight">
-              params<span className="text-violet-500">.</span>
-            </span>
+            <Logo height={40} />
           </Link>
 
           <div className="hidden items-center gap-9 md:flex">
@@ -420,12 +416,7 @@ export default function LandingPage() {
               className="relative overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-2xl shadow-base-content/10"
             >
               <div className="flex items-center justify-between border-b border-base-300 px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-600">
-                    <Wallet size={16} className="text-white" />
-                  </div>
-                  <span className="text-sm font-semibold">params.</span>
-                </div>
+                <Logo height={24} />
                 <div className="flex items-center gap-2">
                   <div className="h-2 w-2 rounded-full bg-emerald-400" />
                   <span className="text-[10px] text-base-content/50">
@@ -971,13 +962,8 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="relative z-10 border-t border-base-300 px-6 py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 sm:flex-row">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-600">
-              <Wallet size={16} className="text-white" />
-            </div>
-            <span className="text-lg font-bold">
-              params<span className="text-violet-500">.</span>
-            </span>
+          <Link href="/" aria-label="Params home" className="flex items-center">
+            <Logo height={32} />
           </Link>
 
           <p className="text-center text-xs text-base-content/45">

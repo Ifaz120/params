@@ -9,11 +9,20 @@ import {
   RefreshCw,
   Receipt,
   Loader2,
+  X,
 } from "lucide-react";
 
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
-import { dayKey } from "@/lib/format";
+import { dayKey, parseDay } from "@/lib/format";
+import {
+  getRange,
+  isInRange,
+  shiftAnchor,
+  startOfWeek,
+  type DayRange,
+  type PeriodMode,
+} from "@/lib/period";
 import { useFormatters } from "@/hooks/useFormatters";
 
 import {
@@ -35,21 +44,23 @@ import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
 
+import CategoryBreakdown from "./_components/category-breakdown";
+import DayPicker from "./_components/day-picker";
+import PeriodBar from "./_components/period-bar";
+import {
+  expenseText,
+  incomeText,
+  SHIFT_EARNINGS_CATEGORY,
+  totalsOf,
+  type DayTotals,
+  type Transaction,
+  type TransactionType,
+} from "./_lib";
+
 type Summary = {
   income: number;
   expense: number;
   balance: number;
-};
-
-type TransactionType = "income" | "expense";
-
-type Transaction = {
-  _id: string;
-  type: TransactionType;
-  amount: number;
-  category: string;
-  description: string;
-  date: string;
 };
 
 type SummaryResponse = {
@@ -72,10 +83,6 @@ type TransactionForm = {
 };
 
 type Filter = "all" | TransactionType;
-
-// The server gives money from a completed work shift this category and
-// refuses to delete it here (409); the shift owns it. See ADR 0003.
-const SHIFT_EARNINGS_CATEGORY = "Work earnings";
 
 const createInitialForm = (today: string): TransactionForm => ({
   type: "expense",
@@ -105,12 +112,17 @@ const filterOptions: { value: Filter; label: string }[] = [
   { value: "expense", label: "Expenses" },
 ];
 
-const incomeText = "text-emerald-600 dark:text-emerald-400";
-const expenseText = "text-rose-600 dark:text-rose-400";
-
 export default function BalancePage() {
   // Money and dates follow the saved currency, country and timezone.
-  const { formatMoney, formatDayLabel, todayKey, currency } = useFormatters();
+  const {
+    formatMoney,
+    formatWeekdayDate,
+    formatMonth,
+    todayKey,
+    yesterdayKey,
+    locale,
+    currency,
+  } = useFormatters();
 
   const [summary, setSummary] = useState<Summary>({
     income: 0,
@@ -137,6 +149,14 @@ export default function BalancePage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [categoryError, setCategoryError] = useState("");
+
+  // Which part of the history is on screen: a week, a month or everything.
+  const [mode, setMode] = useState<PeriodMode>("week");
+  const [anchor, setAnchor] = useState(() => todayKey());
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+
+  const today = todayKey();
+  const range: DayRange | null = useMemo(() => getRange(mode, anchor), [mode, anchor]);
 
   // Fetch summary and transaction history.
   const fetchData = useCallback(async () => {
@@ -211,6 +231,12 @@ export default function BalancePage() {
       setModalOpen(false);
       setForm(createInitialForm(todayKey()));
 
+      // Show the week or month the new transaction landed in.
+      if (range && !isInRange(form.date, range)) {
+        setAnchor(form.date);
+        setSelectedDay(null);
+      }
+
       notify.success("Transaction added.");
 
       await fetchData();
@@ -257,24 +283,83 @@ export default function BalancePage() {
     }
   };
 
-  // Filter transactions.
+  // Earliest and latest days with a transaction, so the arrows never lead to
+  // a long run of empty weeks. The current period is always reachable.
+  const bounds = useMemo(() => {
+    let min = today;
+    let max = today;
+
+    for (const transaction of transactions) {
+      const key = dayKey(transaction.date);
+      if (!key) continue;
+      if (key < min) min = key;
+      if (key > max) max = key;
+    }
+
+    return { min, max };
+  }, [transactions, today]);
+
+  // Everything inside the chosen week or month, before type, search or day.
+  const periodTransactions = useMemo(
+    () => transactions.filter((transaction) => isInRange(dayKey(transaction.date), range)),
+    [transactions, range]
+  );
+
+  const dayTotals = useMemo(() => {
+    const byDay = new Map<string, Transaction[]>();
+
+    for (const transaction of periodTransactions) {
+      const key = dayKey(transaction.date);
+      byDay.set(key, [...(byDay.get(key) ?? []), transaction]);
+    }
+
+    const totals = new Map<string, DayTotals>();
+    byDay.forEach((items, key) => totals.set(key, totalsOf(items)));
+    return totals;
+  }, [periodTransactions]);
+
+  const periodTotals: DayTotals = useMemo(
+    () =>
+      mode === "all"
+        ? { income: summary.income, expense: summary.expense, count: transactions.length }
+        : totalsOf(periodTransactions),
+    [mode, summary, transactions.length, periodTransactions]
+  );
+
+  // Filter the period's transactions by day, type and search.
   const filteredTransactions = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
-    return transactions.filter((transaction) => {
+    return periodTransactions.filter((transaction) => {
+      const matchesDay = !selectedDay || dayKey(transaction.date) === selectedDay;
       const matchesType = filter === "all" || transaction.type === filter;
 
       const matchesSearch =
         transaction.category.toLowerCase().includes(searchText) ||
         transaction.description.toLowerCase().includes(searchText);
 
-      return matchesType && matchesSearch;
+      return matchesDay && matchesType && matchesSearch;
     });
-  }, [transactions, filter, search]);
+  }, [periodTransactions, selectedDay, filter, search]);
+
+  const dayLabel = useCallback(
+    (key: string) =>
+      key === today
+        ? "Today"
+        : key === yesterdayKey()
+          ? "Yesterday"
+          : formatWeekdayDate(key),
+    [today, yesterdayKey, formatWeekdayDate]
+  );
 
   // The server sorts newest first; group neighbours that share a day.
   const groups = useMemo(() => {
-    const result: { key: string; label: string; items: Transaction[] }[] = [];
+    const result: {
+      key: string;
+      label: string;
+      items: Transaction[];
+      net: number;
+    }[] = [];
 
     for (const transaction of filteredTransactions) {
       const key = dayKey(transaction.date);
@@ -285,16 +370,100 @@ export default function BalancePage() {
       } else {
         result.push({
           key,
-          label: formatDayLabel(transaction.date),
+          label: key ? dayLabel(key) : "Invalid date",
           items: [transaction],
+          net: 0,
         });
       }
     }
 
-    return result;
-  }, [filteredTransactions, formatDayLabel]);
+    for (const group of result) {
+      const totals = totalsOf(group.items);
+      group.net = Math.round((totals.income - totals.expense) * 100) / 100;
+    }
 
-  const hasFilters = filter !== "all" || search.trim() !== "";
+    return result;
+  }, [filteredTransactions, dayLabel]);
+
+  // ---- Period wording ----
+  const rangeText = useMemo(() => {
+    if (!range) return "";
+
+    const start = parseDay(range.start);
+    const end = parseDay(range.end);
+    const thisYear = parseDay(today).getFullYear();
+    const withYear = start.getFullYear() !== thisYear || end.getFullYear() !== thisYear;
+
+    const part = (date: Date, month: boolean, year: boolean) =>
+      date.toLocaleDateString(locale, {
+        day: "numeric",
+        ...(month ? { month: "short" } : {}),
+        ...(year ? { year: "numeric" } : {}),
+      });
+
+    const sameMonth =
+      start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+
+    return `${part(start, !sameMonth, !sameMonth && withYear)} – ${part(end, true, withYear)}`;
+  }, [range, today, locale]);
+
+  const isCurrentPeriod = !range || isInRange(today, range);
+
+  const period = useMemo(() => {
+    if (mode === "month" && range) {
+      const monthName = formatMonth(parseDay(range.start));
+      const thisMonthStart = getRange("month", today)!.start;
+      const lastMonthStart = getRange("month", shiftAnchor("month", today, -1))!.start;
+
+      if (range.start === thisMonthStart) {
+        return { title: "This month", subtitle: monthName, phrase: "this month" };
+      }
+      if (range.start === lastMonthStart) {
+        return { title: "Last month", subtitle: monthName, phrase: "last month" };
+      }
+      return { title: monthName, subtitle: "", phrase: `in ${monthName}` };
+    }
+
+    if (mode === "week" && range) {
+      const weeksAgo = Math.round(
+        (parseDay(startOfWeek(today)).getTime() - parseDay(range.start).getTime()) /
+          (7 * 86_400_000)
+      );
+
+      const title =
+        weeksAgo === 0
+          ? "This week"
+          : weeksAgo === 1
+            ? "Last week"
+            : weeksAgo === -1
+              ? "Next week"
+              : weeksAgo > 1
+                ? `${weeksAgo} weeks ago`
+                : `In ${-weeksAgo} weeks`;
+
+      return { title, subtitle: rangeText, phrase: title.toLowerCase() };
+    }
+
+    return { title: "All time", subtitle: "", phrase: "of all time" };
+  }, [mode, range, today, rangeText, formatMonth]);
+
+  const changeMode = (next: PeriodMode) => {
+    setMode(next);
+    setAnchor(today);
+    setSelectedDay(null);
+  };
+
+  const move = (direction: -1 | 1) => {
+    setAnchor(shiftAnchor(mode, anchor, direction));
+    setSelectedDay(null);
+  };
+
+  const canGoBack = !!range && range.start > bounds.min;
+  const canGoForward = !!range && range.end < bounds.max;
+
+  const hasFilters = filter !== "all" || search.trim() !== "" || selectedDay !== null;
+
+  const net = Math.round((periodTotals.income - periodTotals.expense) * 100) / 100;
 
   return (
     <div className="space-y-5 text-base-content lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
@@ -329,14 +498,14 @@ export default function BalancePage() {
           className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
         >
           <p className="text-sm font-medium text-primary-content/80">
-            Current balance
+            {mode === "all" ? "Current balance" : `Net ${period.phrase}`}
           </p>
 
           {loading ? (
             <div className="mt-2 h-10 w-48 animate-pulse rounded-lg bg-white/20" />
           ) : (
             <p className="mt-1 text-[clamp(1.75rem,8.5vw,2.5rem)] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]">
-              {formatMoney(summary.balance)}
+              {formatMoney(mode === "all" ? summary.balance : net)}
             </p>
           )}
 
@@ -347,7 +516,7 @@ export default function BalancePage() {
                 Income
               </dt>
               <dd className="mt-1 text-base font-semibold leading-snug tabular-nums [overflow-wrap:anywhere]">
-                {loading ? "…" : formatMoney(summary.income)}
+                {loading ? "…" : formatMoney(periodTotals.income)}
               </dd>
             </div>
 
@@ -357,10 +526,19 @@ export default function BalancePage() {
                 Expenses
               </dt>
               <dd className="mt-1 text-base font-semibold leading-snug tabular-nums [overflow-wrap:anywhere]">
-                {loading ? "…" : formatMoney(summary.expense)}
+                {loading ? "…" : formatMoney(periodTotals.expense)}
               </dd>
             </div>
           </dl>
+
+          {mode !== "all" && !loading && (
+            <p className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-white/20 pt-3 text-sm text-primary-content/85">
+              <span>Balance overall</span>
+              <span className="font-semibold tabular-nums [overflow-wrap:anywhere]">
+                {formatMoney(summary.balance)}
+              </span>
+            </p>
+          )}
         </section>
 
         {/* Actions */}
@@ -383,6 +561,14 @@ export default function BalancePage() {
             Add expense
           </button>
         </div>
+
+        {!loading && !loadError && (
+          <CategoryBreakdown
+            transactions={periodTransactions}
+            periodLabel={period.phrase}
+            formatMoney={formatMoney}
+          />
+        )}
       </div>
 
       {/* Transaction history */}
@@ -401,6 +587,48 @@ export default function BalancePage() {
               </p>
             )}
           </div>
+
+          <PeriodBar
+            mode={mode}
+            onModeChange={changeMode}
+            title={period.title}
+            subtitle={period.subtitle}
+            isCurrent={isCurrentPeriod}
+            currentName={mode === "month" ? "month" : "week"}
+            canGoBack={canGoBack}
+            canGoForward={canGoForward}
+            onBack={() => move(-1)}
+            onForward={() => move(1)}
+            onJumpToCurrent={() => {
+              setAnchor(today);
+              setSelectedDay(null);
+            }}
+          />
+
+          {range && mode !== "all" && !loading && !loadError && (
+            <DayPicker
+              mode={mode}
+              range={range}
+              totals={dayTotals}
+              selected={selectedDay}
+              todayKey={today}
+              locale={locale}
+              formatMoney={formatMoney}
+              onSelect={setSelectedDay}
+            />
+          )}
+
+          {selectedDay && (
+            <button
+              type="button"
+              onClick={() => setSelectedDay(null)}
+              aria-label={`Showing ${dayLabel(selectedDay)} only. Show the whole ${mode} again`}
+              className="press inline-flex min-h-11 items-center gap-2 rounded-full bg-primary/10 pl-4 pr-3 text-sm font-medium text-primary transition-colors hover:bg-primary/15"
+            >
+              {dayLabel(selectedDay)}
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
 
           <SegmentedControl
             label="Filter by type"
@@ -441,25 +669,45 @@ export default function BalancePage() {
               title={
                 transactions.length === 0
                   ? "No transactions yet"
-                  : "Nothing matches"
+                  : hasFilters
+                    ? "Nothing matches"
+                    : mode === "all"
+                      ? "No transactions yet"
+                      : `Nothing ${period.phrase}`
               }
               description={
                 transactions.length === 0
                   ? "Add your first income or expense to start your balance."
-                  : "Change the filter or search to see more."
+                  : hasFilters
+                    ? "Change the filter, search or day to see more."
+                    : "No money moved in this period. Try another one, or add a transaction."
               }
               action={
-                hasFilters && transactions.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilter("all");
-                      setSearch("");
-                    }}
-                    className="press min-h-11 rounded-xl border border-base-300 px-4 text-sm font-medium transition-colors hover:bg-base-200"
-                  >
-                    Clear filters
-                  </button>
+                transactions.length > 0 ? (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {hasFilters && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilter("all");
+                          setSearch("");
+                          setSelectedDay(null);
+                        }}
+                        className="press min-h-11 rounded-xl border border-base-300 px-4 text-sm font-medium transition-colors hover:bg-base-200"
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                    {mode !== "all" && (
+                      <button
+                        type="button"
+                        onClick={() => changeMode("all")}
+                        className="press min-h-11 rounded-xl border border-base-300 px-4 text-sm font-medium transition-colors hover:bg-base-200"
+                      >
+                        Show all time
+                      </button>
+                    )}
+                  </div>
                 ) : undefined
               }
             />
@@ -468,8 +716,13 @@ export default function BalancePage() {
           <div>
             {groups.map((group) => (
               <div key={group.key || "unknown"}>
-                <h3 className="bg-base-200/60 px-4 py-2 text-xs font-semibold text-base-content/60">
-                  {group.label}
+                <h3 className="flex items-baseline justify-between gap-3 bg-base-200/60 px-4 py-2 text-xs font-semibold text-base-content/70">
+                  <span>{group.label}</span>
+                  <span className="font-medium tabular-nums">
+                    <span className="sr-only">Day total </span>
+                    {group.net > 0 ? "+" : group.net < 0 ? "−" : ""}
+                    {formatMoney(Math.abs(group.net))}
+                  </span>
                 </h3>
 
                 <ul className="divide-y divide-base-300">
