@@ -1,9 +1,16 @@
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
-if (!API_URL) {
-  throw new Error("NEXT_PUBLIC_API_URL is not configured");
-}
+// Where API requests go.
+//
+// - Development: NEXT_PUBLIC_API_URL in .env.local is the server's own
+//   address, for example "http://localhost:5000/api".
+// - Production: leave NEXT_PUBLIC_API_URL UNSET. Requests then go to the
+//   website's own address under "/api", and next.config.ts forwards them to
+//   the real server. The browser only ever talks to one site, so the login
+//   cookie is first-party (Safari and iPhone block third-party cookies).
+//
+// If NEXT_PUBLIC_API_URL is still set in production the app keeps working
+// the old way (direct to the server), so switching over cannot break sign-in.
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
