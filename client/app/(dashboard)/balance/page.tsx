@@ -40,6 +40,8 @@ import { inputClasses } from "@/components/ui/field-styles";
 import ErrorState from "@/components/ui/error-state";
 import FormField from "@/components/ui/form-field";
 import PageHeader from "@/components/ui/page-header";
+import TourButton from "@/components/tour/TourButton";
+import { usePageTour } from "@/hooks/usePageTour";
 import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
@@ -463,6 +465,9 @@ export default function BalancePage() {
 
   const hasFilters = filter !== "all" || search.trim() !== "" || selectedDay !== null;
 
+  // Product tour: starts by itself on the first visit, once the data is in.
+  const { start: startTour } = usePageTour("balance", !loading && !loadError);
+
   const net = Math.round((periodTotals.income - periodTotals.expense) * 100) / 100;
 
   return (
@@ -472,15 +477,18 @@ export default function BalancePage() {
         <PageHeader
           title="Balance"
           actions={
-            <button
-              type="button"
-              onClick={() => void fetchData()}
-              disabled={loading}
-              aria-label="Refresh balance"
-              className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
-            >
-              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
-            </button>
+            <>
+              <TourButton tour="balance" onStart={startTour} />
+              <button
+                type="button"
+                onClick={() => void fetchData()}
+                disabled={loading}
+                aria-label="Refresh balance"
+                className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
+              >
+                <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+              </button>
+            </>
           }
         />
 
@@ -495,6 +503,7 @@ export default function BalancePage() {
         {/* The one bold element: current balance with income and expenses inside it */}
         <section
           aria-label="Balance summary"
+          data-tour="balance-summary"
           className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
         >
           <p className="text-sm font-medium text-primary-content/80">
@@ -542,7 +551,7 @@ export default function BalancePage() {
         </section>
 
         {/* Actions */}
-        <div className="grid grid-cols-2 gap-3">
+        <div data-tour="balance-add" className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => openModal("income")}
@@ -563,11 +572,13 @@ export default function BalancePage() {
         </div>
 
         {!loading && !loadError && (
-          <CategoryBreakdown
-            transactions={periodTransactions}
-            periodLabel={period.phrase}
-            formatMoney={formatMoney}
-          />
+          <div data-tour="balance-categories">
+            <CategoryBreakdown
+              transactions={periodTransactions}
+              periodLabel={period.phrase}
+              formatMoney={formatMoney}
+            />
+          </div>
         )}
       </div>
 
@@ -588,34 +599,38 @@ export default function BalancePage() {
             )}
           </div>
 
-          <PeriodBar
-            mode={mode}
-            onModeChange={changeMode}
-            title={period.title}
-            subtitle={period.subtitle}
-            isCurrent={isCurrentPeriod}
-            currentName={mode === "month" ? "month" : "week"}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
-            onBack={() => move(-1)}
-            onForward={() => move(1)}
-            onJumpToCurrent={() => {
-              setAnchor(today);
-              setSelectedDay(null);
-            }}
-          />
+          <div data-tour="balance-period">
+            <PeriodBar
+              mode={mode}
+              onModeChange={changeMode}
+              title={period.title}
+              subtitle={period.subtitle}
+              isCurrent={isCurrentPeriod}
+              currentName={mode === "month" ? "month" : "week"}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
+              onBack={() => move(-1)}
+              onForward={() => move(1)}
+              onJumpToCurrent={() => {
+                setAnchor(today);
+                setSelectedDay(null);
+              }}
+            />
+          </div>
 
           {range && mode !== "all" && !loading && !loadError && (
-            <DayPicker
-              mode={mode}
-              range={range}
-              totals={dayTotals}
-              selected={selectedDay}
-              todayKey={today}
-              locale={locale}
-              formatMoney={formatMoney}
-              onSelect={setSelectedDay}
-            />
+            <div data-tour="balance-days">
+              <DayPicker
+                mode={mode}
+                range={range}
+                totals={dayTotals}
+                selected={selectedDay}
+                todayKey={today}
+                locale={locale}
+                formatMoney={formatMoney}
+                onSelect={setSelectedDay}
+              />
+            </div>
           )}
 
           {selectedDay && (
@@ -630,19 +645,21 @@ export default function BalancePage() {
             </button>
           )}
 
-          <SegmentedControl
-            label="Filter by type"
-            options={filterOptions}
-            value={filter}
-            onChange={setFilter}
-          />
+          <div data-tour="balance-filter" className="space-y-3">
+            <SegmentedControl
+              label="Filter by type"
+              options={filterOptions}
+              value={filter}
+              onChange={setFilter}
+            />
 
-          <SearchInput
-            label="Search transactions"
-            placeholder="Search category or note"
-            value={search}
-            onChange={setSearch}
-          />
+            <SearchInput
+              label="Search transactions"
+              placeholder="Search category or note"
+              value={search}
+              onChange={setSearch}
+            />
+          </div>
         </div>
 
         {loading ? (

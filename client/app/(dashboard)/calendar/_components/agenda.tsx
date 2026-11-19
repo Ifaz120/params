@@ -42,6 +42,7 @@ export default function Agenda({
     <div className="space-y-5 xl:sticky xl:top-6">
       <section
         aria-label="Selected day"
+        data-tour="calendar-day"
         className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
       >
         <p className="text-sm font-medium text-primary-content/80">
@@ -64,6 +65,7 @@ export default function Agenda({
       <button
         type="button"
         onClick={onAdd}
+        data-tour="calendar-add"
         className="press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90"
       >
         <Plus size={18} aria-hidden="true" />

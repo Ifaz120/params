@@ -29,6 +29,24 @@ export async function skipOnboarding(): Promise<User> {
   return data.user;
 }
 
+/** Remembers on the account that this page's tour was finished or skipped. */
+export async function markTourSeen(tour: string): Promise<User> {
+  const data = await apiRequest<UserResponse>("/account/tours", {
+    method: "POST",
+    body: JSON.stringify({ tour }),
+  });
+  return data.user;
+}
+
+/** "Skip all tours": no tour starts by itself any more (the ? buttons still work). */
+export async function skipAllTours(): Promise<User> {
+  const data = await apiRequest<UserResponse>("/account/tours", {
+    method: "POST",
+    body: JSON.stringify({ all: true }),
+  });
+  return data.user;
+}
+
 export async function logoutEverywhere(): Promise<void> {
   await apiRequest("/account/logout-all", { method: "POST" });
 }

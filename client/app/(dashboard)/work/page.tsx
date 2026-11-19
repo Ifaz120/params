@@ -31,6 +31,8 @@ import ErrorState from "@/components/ui/error-state";
 import { inputClasses } from "@/components/ui/field-styles";
 import FormField from "@/components/ui/form-field";
 import PageHeader from "@/components/ui/page-header";
+import TourButton from "@/components/tour/TourButton";
+import { usePageTour } from "@/hooks/usePageTour";
 import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
@@ -187,6 +189,9 @@ function WorkContent() {
   }, [filteredShifts]);
 
   const hasFilters = filter !== "all" || search.trim() !== "";
+
+  // Product tour: starts by itself on the first visit, once the shifts are in.
+  const { start: startTour } = usePageTour("work", !loading && !loadError);
 
   const openCreateModal = () => {
     setEditingShift(null);
@@ -357,15 +362,18 @@ function WorkContent() {
         <PageHeader
           title="Work"
           actions={
-            <button
-              type="button"
-              onClick={() => void fetchShifts()}
-              disabled={loading}
-              aria-label="Refresh shifts"
-              className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
-            >
-              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
-            </button>
+            <>
+              <TourButton tour="work" onStart={startTour} />
+              <button
+                type="button"
+                onClick={() => void fetchShifts()}
+                disabled={loading}
+                aria-label="Refresh shifts"
+                className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
+              >
+                <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+              </button>
+            </>
           }
         />
 
@@ -380,6 +388,7 @@ function WorkContent() {
         {/* The one bold element: what you have earned, with hours and what is coming */}
         <section
           aria-label="Earnings summary"
+          data-tour="work-summary"
           className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
         >
           <p className="text-sm font-medium text-primary-content/80">
@@ -426,6 +435,7 @@ function WorkContent() {
         <button
           type="button"
           onClick={openCreateModal}
+          data-tour="work-add"
           className="press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90"
         >
           <Plus size={18} aria-hidden="true" />
@@ -450,19 +460,21 @@ function WorkContent() {
             )}
           </div>
 
-          <SegmentedControl
-            label="Filter by status"
-            options={filterOptions}
-            value={filter}
-            onChange={setFilter}
-          />
+          <div data-tour="work-filter" className="space-y-3">
+            <SegmentedControl
+              label="Filter by status"
+              options={filterOptions}
+              value={filter}
+              onChange={setFilter}
+            />
 
-          <SearchInput
-            label="Search shifts"
-            placeholder="Search title or note"
-            value={search}
-            onChange={setSearch}
-          />
+            <SearchInput
+              label="Search shifts"
+              placeholder="Search title or note"
+              value={search}
+              onChange={setSearch}
+            />
+          </div>
         </div>
 
         {loading ? (
@@ -519,19 +531,27 @@ function WorkContent() {
           </div>
         ) : (
           <div>
-            {sections.map((section) => (
+            {sections.map((section, sectionIndex) => (
               <div key={section.key}>
                 <h3 className="bg-base-200/60 px-4 py-2 text-xs font-semibold text-base-content/60">
                   {section.label}
                 </h3>
 
                 <ul className="divide-y divide-base-300">
-                  {section.items.map((shift) => {
+                  {section.items.map((shift, shiftIndex) => {
                     const earnings = shift.durationHours * shift.hourlyRate;
                     const isCompleted = shift.status === "completed";
 
                     return (
-                      <li key={shift._id} className="space-y-3 px-4 py-4">
+                      <li
+                        key={shift._id}
+                        data-tour={
+                          sectionIndex === 0 && shiftIndex === 0
+                            ? "work-shift"
+                            : undefined
+                        }
+                        className="space-y-3 px-4 py-4"
+                      >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="font-medium [overflow-wrap:anywhere]">

@@ -49,6 +49,7 @@ export default function OverviewTab({
         {/* The one bold element: what is left to do */}
         <section
           aria-label="Study summary"
+          data-tour="study-summary"
           className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
         >
           <p className="text-sm font-medium text-primary-content/90">
@@ -100,7 +101,12 @@ export default function OverviewTab({
           </dl>
         </section>
 
-        <button type="button" onClick={onAddAssignment} className={`${primaryButton} w-full`}>
+        <button
+          type="button"
+          onClick={onAddAssignment}
+          data-tour="study-add"
+          className={`${primaryButton} w-full`}
+        >
           <Plus size={18} aria-hidden="true" />
           Add assignment
         </button>
@@ -109,6 +115,7 @@ export default function OverviewTab({
       <div className="space-y-5">
         <section
           aria-label="Today's classes"
+          data-tour="study-classes"
           className="overflow-hidden rounded-2xl border border-base-300 bg-base-100"
         >
           <CardHeader

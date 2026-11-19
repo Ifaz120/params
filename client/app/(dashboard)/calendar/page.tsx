@@ -18,6 +18,8 @@ import { useFormatters } from "@/hooks/useFormatters";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import ErrorState from "@/components/ui/error-state";
 import PageHeader from "@/components/ui/page-header";
+import TourButton from "@/components/tour/TourButton";
+import { usePageTour } from "@/hooks/usePageTour";
 import SegmentedControl from "@/components/ui/segmented-control";
 
 import Agenda from "./_components/agenda";
@@ -141,6 +143,9 @@ function CalendarContent() {
       next.getMonth() === today.getMonth();
     setSelectedDate(dateKey(hasToday ? today : next));
   }
+
+  // Product tour: starts by itself on the first visit, once the month is in.
+  const { start: startTour } = usePageTour("calendar", !loading && !loadError);
 
   function goToToday() {
     const today = now();
@@ -277,27 +282,33 @@ function CalendarContent() {
       <PageHeader
         title="Calendar"
         actions={
-          <button
-            type="button"
-            onClick={goToToday}
-            className="press flex h-11 items-center rounded-xl border border-base-300 bg-base-100 px-4 text-sm font-medium text-base-content/80 transition-colors hover:bg-base-200"
-          >
-            Today
-          </button>
+          <>
+            <TourButton tour="calendar" onStart={startTour} />
+            <button
+              type="button"
+              onClick={goToToday}
+              className="press flex h-11 items-center rounded-xl border border-base-300 bg-base-100 px-4 text-sm font-medium text-base-content/80 transition-colors hover:bg-base-200"
+            >
+              Today
+            </button>
+          </>
         }
       />
 
-      <SegmentedControl
-        label="Show"
-        options={filterOptions}
-        value={activeFilter}
-        onChange={setActiveFilter}
-        dense
-      />
+      <div data-tour="calendar-filter">
+        <SegmentedControl
+          label="Show"
+          options={filterOptions}
+          value={activeFilter}
+          onChange={setActiveFilter}
+          dense
+        />
+      </div>
 
       <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-6 xl:space-y-0">
         <section
           aria-label="Month view"
+          data-tour="calendar-month"
           className="rounded-2xl border border-base-300 bg-base-100 p-3 sm:p-5"
         >
           <div className="mb-3 flex items-center justify-between gap-3">

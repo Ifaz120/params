@@ -11,6 +11,8 @@ import { useFormatters } from "@/hooks/useFormatters";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import ErrorState from "@/components/ui/error-state";
 import PageHeader from "@/components/ui/page-header";
+import TourButton from "@/components/tour/TourButton";
+import { usePageTour } from "@/hooks/usePageTour";
 import SegmentedControl from "@/components/ui/segmented-control";
 
 import AssignmentsTab from "./_components/assignments-tab";
@@ -541,30 +543,41 @@ export default function StudyPage() {
     );
   };
 
+  // Product tour: starts by itself on the first visit, once the data is in.
+  const { start: startTour } = usePageTour(
+    "study",
+    !showSkeleton && !loadError
+  );
+
   return (
     <div className="space-y-5 text-base-content">
       <PageHeader
         title="Study"
         actions={
-          <button
-            type="button"
-            onClick={loadAll}
-            disabled={loading}
-            aria-label="Refresh study data"
-            className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
-          >
-            <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
-          </button>
+          <>
+            <TourButton tour="study" onStart={startTour} />
+            <button
+              type="button"
+              onClick={loadAll}
+              disabled={loading}
+              aria-label="Refresh study data"
+              className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
+            >
+              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+            </button>
+          </>
         }
       />
 
-      <SegmentedControl
-        label="Study sections"
-        options={TABS}
-        value={activeTab}
-        onChange={setActiveTab}
-        dense
-      />
+      <div data-tour="study-tabs">
+        <SegmentedControl
+          label="Study sections"
+          options={TABS}
+          value={activeTab}
+          onChange={setActiveTab}
+          dense
+        />
+      </div>
 
       {loadError && !loading ? (
         <ErrorState

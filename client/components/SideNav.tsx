@@ -170,7 +170,7 @@ export default function SideNav({
             Workspace
           </p>
 
-          <nav className="space-y-2">
+          <nav data-tour="nav-sidebar" className="space-y-2">
             {navigation.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
@@ -414,6 +414,7 @@ export default function SideNav({
       {/* Bottom tab bar (phones and tablets; desktop uses the sidebar) */}
       <nav
         aria-label="Main"
+        data-tour="nav-tabbar"
         className={`fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur-xl lg:hidden ${topbarTheme}`}
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >

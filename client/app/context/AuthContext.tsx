@@ -24,6 +24,10 @@ export type User = {
   needsOnboarding: boolean;
   // Null until country, currency and timezone have all been saved.
   profileCompletedAt: string | null;
+  // Product tours: the pages whose tour was finished or skipped, and whether
+  // the user chose "Skip all tours". Missing on old cached data, so read with a default.
+  toursSeen?: string[];
+  toursOptOut?: boolean;
 };
 
 type AuthContextType = {

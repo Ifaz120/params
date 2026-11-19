@@ -1,5 +1,6 @@
 
 @import "tailwindcss";
+@import "driver.js/dist/driver.css";
 
 @plugin "daisyui" {
   themes: light, dark;
@@ -198,6 +199,172 @@ button, [role="button"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .press:active {
+    transform: none;
+  }
+}
+
+
+/* ------------------------------------------------------------------
+   Product tour (Driver.js). The popup follows the app's light and dark
+   theme through the daisyUI colour tokens, so it needs no theme switch.
+   Hooks: hooks/usePageTour.ts. Content: lib/tours.ts.
+   ------------------------------------------------------------------ */
+.driver-popover.params-tour {
+  --tour-bg: var(--color-base-100);
+  --tour-text: var(--color-base-content);
+  background: var(--tour-bg);
+  color: var(--tour-text);
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  border-radius: 1.25rem;
+  padding: 1rem 1.1rem 1.1rem;
+  /* Never wider than the screen: 1rem of air on each side on a phone. */
+  width: min(22rem, calc(100vw - 2rem));
+  min-width: 0;
+  max-width: none;
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.45);
+  font-family: inherit;
+}
+
+/* The little arrow takes the popup's colour on whichever side it sits. */
+.driver-popover.params-tour .driver-popover-arrow {
+  border-color: var(--tour-bg);
+}
+.driver-popover.params-tour .driver-popover-arrow-side-left {
+  border-top-color: transparent; border-bottom-color: transparent; border-right-color: transparent;
+}
+.driver-popover.params-tour .driver-popover-arrow-side-right {
+  border-top-color: transparent; border-bottom-color: transparent; border-left-color: transparent;
+}
+.driver-popover.params-tour .driver-popover-arrow-side-top {
+  border-bottom-color: transparent; border-left-color: transparent; border-right-color: transparent;
+}
+.driver-popover.params-tour .driver-popover-arrow-side-bottom {
+  border-top-color: transparent; border-left-color: transparent; border-right-color: transparent;
+}
+
+.params-tour .params-tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.params-tour .driver-popover-progress-text {
+  color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Text buttons: at least 44px tall to tap on a phone, without looking big. */
+.params-tour .params-tour-skip,
+.params-tour .params-tour-skip-all {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.5rem;
+}
+.params-tour .params-tour-skip {
+  margin-right: -0.5rem;
+}
+.params-tour .params-tour-skip:hover,
+.params-tour .params-tour-skip-all:hover {
+  color: var(--color-base-content);
+}
+.params-tour .params-tour-skip-all {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 0.25rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.params-tour .params-tour-skip:focus-visible,
+.params-tour .params-tour-skip-all:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.params-tour .driver-popover-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.params-tour .driver-popover-description {
+  margin-top: 0.4rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+}
+
+.params-tour .driver-popover-footer {
+  margin-top: 1rem;
+}
+.params-tour .driver-popover-navigation-btns {
+  gap: 0.5rem;
+  width: 100%;
+}
+.params-tour .driver-popover-navigation-btns button + button {
+  margin-inline-start: 0;
+}
+.params-tour .driver-popover-footer-btn {
+  flex: 1;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: none;
+  border-radius: 0.875rem;
+  transition: background-color 0.15s, transform 0.16s;
+}
+.params-tour .driver-popover-footer-btn:active {
+  transform: scale(0.97);
+}
+.params-tour .driver-popover-prev-btn {
+  background: transparent;
+  color: var(--color-base-content);
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 22%, transparent);
+}
+.params-tour .driver-popover-prev-btn:hover {
+  background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+.params-tour .driver-popover-next-btn {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  border: 1px solid var(--color-primary);
+}
+.params-tour .driver-popover-next-btn:hover {
+  background: color-mix(in oklab, var(--color-primary) 88%, black);
+}
+.params-tour .driver-popover-footer-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+/* Nothing to go back to on the first step. */
+.params-tour.params-tour-first .driver-popover-prev-btn {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .params-tour .driver-popover-footer-btn {
+    transition: none;
+  }
+  .params-tour .driver-popover-footer-btn:active {
     transform: none;
   }
 }

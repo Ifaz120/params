@@ -38,6 +38,8 @@ import ErrorState from "@/components/ui/error-state";
 import { inputClasses } from "@/components/ui/field-styles";
 import FormField from "@/components/ui/form-field";
 import PageHeader from "@/components/ui/page-header";
+import TourButton from "@/components/tour/TourButton";
+import { usePageTour } from "@/hooks/usePageTour";
 import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
@@ -410,6 +412,9 @@ function TasksContent() {
   const donePercent =
     stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
 
+  // Product tour: starts by itself on the first visit, once the tasks are in.
+  const { start: startTour } = usePageTour("tasks", !loading && !loadError);
+
   return (
     <div className="space-y-5 text-base-content lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
       {/* Left column on desktop: heading, progress, add button */}
@@ -417,15 +422,18 @@ function TasksContent() {
         <PageHeader
           title="Tasks"
           actions={
-            <button
-              type="button"
-              onClick={() => void loadTasks()}
-              disabled={loading}
-              aria-label="Refresh tasks"
-              className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
-            >
-              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
-            </button>
+            <>
+              <TourButton tour="tasks" onStart={startTour} />
+              <button
+                type="button"
+                onClick={() => void loadTasks()}
+                disabled={loading}
+                aria-label="Refresh tasks"
+                className="press flex h-11 w-11 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:text-base-content disabled:opacity-50"
+              >
+                <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+              </button>
+            </>
           }
         />
 
@@ -440,6 +448,7 @@ function TasksContent() {
         {/* The one bold element: what is left to do, with overdue and done */}
         <section
           aria-label="Tasks summary"
+          data-tour="tasks-summary"
           className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary p-5 text-primary-content shadow-lg shadow-primary/20"
         >
           <p className="text-sm font-medium text-primary-content/80">
@@ -496,6 +505,7 @@ function TasksContent() {
         <button
           type="button"
           onClick={openCreateModal}
+          data-tour="tasks-add"
           className="press flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90"
         >
           <Plus size={18} aria-hidden="true" />
@@ -520,49 +530,51 @@ function TasksContent() {
             )}
           </div>
 
-          <SegmentedControl
-            label="Filter by status"
-            options={statusOptions}
-            value={statusFilter}
-            onChange={setStatusFilter}
-          />
+          <div data-tour="tasks-filter" className="space-y-3">
+            <SegmentedControl
+              label="Filter by status"
+              options={statusOptions}
+              value={statusFilter}
+              onChange={setStatusFilter}
+            />
 
-          <SearchInput
-            label="Search tasks"
-            placeholder="Search title or description"
-            value={search}
-            onChange={setSearch}
-          />
+            <SearchInput
+              label="Search tasks"
+              placeholder="Search title or description"
+              value={search}
+              onChange={setSearch}
+            />
 
-          <div className="grid grid-cols-2 gap-3">
-            <select
-              aria-label="Filter by category"
-              value={categoryFilter}
-              onChange={(event) =>
-                setCategoryFilter(event.target.value as Category | "all")
-              }
-              className={selectClasses}
-            >
-              <option value="all">All categories</option>
-              <option value="academic">Academic</option>
-              <option value="personal">Personal</option>
-              <option value="project">Project</option>
-              <option value="other">Other</option>
-            </select>
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                aria-label="Filter by category"
+                value={categoryFilter}
+                onChange={(event) =>
+                  setCategoryFilter(event.target.value as Category | "all")
+                }
+                className={selectClasses}
+              >
+                <option value="all">All categories</option>
+                <option value="academic">Academic</option>
+                <option value="personal">Personal</option>
+                <option value="project">Project</option>
+                <option value="other">Other</option>
+              </select>
 
-            <select
-              aria-label="Filter by priority"
-              value={priorityFilter}
-              onChange={(event) =>
-                setPriorityFilter(event.target.value as Priority | "all")
-              }
-              className={selectClasses}
-            >
-              <option value="all">All priorities</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
+              <select
+                aria-label="Filter by priority"
+                value={priorityFilter}
+                onChange={(event) =>
+                  setPriorityFilter(event.target.value as Priority | "all")
+                }
+                className={selectClasses}
+              >
+                <option value="all">All priorities</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -616,7 +628,7 @@ function TasksContent() {
           </div>
         ) : (
           <div>
-            {sections.map((section) => (
+            {sections.map((section, sectionIndex) => (
               <div key={section.key}>
                 <h3
                   className={`bg-base-200/60 px-4 py-2 text-xs font-semibold ${
@@ -629,9 +641,10 @@ function TasksContent() {
                 </h3>
 
                 <ul className="divide-y divide-base-300">
-                  {section.items.map((task) => (
+                  {section.items.map((task, taskIndex) => (
                     <TaskRow
                       key={task._id}
+                      tourTarget={sectionIndex === 0 && taskIndex === 0}
                       task={task}
                       onToggle={() => void toggleTaskStatus(task)}
                       onEdit={() => openEditModal(task)}
@@ -814,11 +827,14 @@ export default function TasksPage() {
 
 function TaskRow({
   task,
+  tourTarget,
   onToggle,
   onEdit,
   onDelete,
 }: {
   task: Task;
+  /** True for the first row only: the product tour points at it. */
+  tourTarget?: boolean;
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -829,7 +845,10 @@ function TaskRow({
   const courseName = getCourseName(task.courseId);
 
   return (
-    <li className="flex items-start gap-1 px-2 py-1.5">
+    <li
+      data-tour={tourTarget ? "tasks-row" : undefined}
+      className="flex items-start gap-1 px-2 py-1.5"
+    >
       {/* Big tap target around a 24px check */}
       <button
         type="button"

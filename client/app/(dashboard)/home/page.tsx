@@ -17,6 +17,8 @@ import {
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/app/context/AuthContext";
 import { useFormatters } from "@/hooks/useFormatters";
+import TourButton from "@/components/tour/TourButton";
+import { usePageTour } from "@/hooks/usePageTour";
 
 type Summary = {
   income: number;
@@ -335,6 +337,9 @@ export default function Home() {
     { title: "Event", icon: CalendarDays, href: "/calendar?new=1", color: "text-emerald-500" },
   ];
 
+  // Product tour: starts by itself on the first visit, once the page has loaded.
+  const { start: startTour } = usePageTour("home", !loading && nowMinutes !== null);
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 text-base-content sm:space-y-5">
       {/* Header */}
@@ -355,18 +360,22 @@ export default function Home() {
           </p>
         </div>
 
-        <button
-          onClick={fetchDashboardData}
-          disabled={loading}
-          aria-label="Refresh"
-          className={`flex size-11 shrink-0 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 hover:text-violet-500 disabled:opacity-50 dark:bg-base-200 ${press} ${focusRing}`}
-        >
-          <RefreshCw
-            size={18}
-            className={loading ? "animate-spin motion-reduce:animate-none" : ""}
-            aria-hidden
-          />
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <TourButton tour="home" onStart={startTour} />
+
+          <button
+            onClick={fetchDashboardData}
+            disabled={loading}
+            aria-label="Refresh"
+            className={`flex size-11 shrink-0 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 hover:text-violet-500 disabled:opacity-50 dark:bg-base-200 ${press} ${focusRing}`}
+          >
+            <RefreshCw
+              size={18}
+              className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+              aria-hidden
+            />
+          </button>
+        </div>
       </header>
 
       {/* Partial loading error */}
@@ -388,6 +397,7 @@ export default function Home() {
       {/* Next up: the one bold element on the page */}
       <Link
         href="/calendar"
+        data-tour="home-next"
         className={`block rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-lg shadow-violet-900/20 ${press} ${focusRing}`}
       >
         {loading || nowMinutes === null ? (
@@ -472,6 +482,7 @@ export default function Home() {
       {/* Counts */}
       <section
         aria-label="Today at a glance"
+        data-tour="home-stats"
         className="grid grid-cols-3 gap-2 sm:gap-3"
       >
         {stats.map((stat) => {
@@ -506,7 +517,7 @@ export default function Home() {
 
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
         {/* Today's schedule */}
-        <section className={surface}>
+        <section className={surface} data-tour="home-today">
           <SectionHeader
             title="Today's schedule"
             href="/calendar"
@@ -644,7 +655,7 @@ export default function Home() {
       </div>
 
       {/* Money: balance, totals and latest activity in one place */}
-      <section className={`${surface} overflow-hidden`}>
+      <section className={`${surface} overflow-hidden`} data-tour="home-balance">
         <SectionHeader title="Balance" href="/balance" linkLabel="Details" />
 
         <div className="px-4 pb-4 pt-2 sm:px-5">
@@ -751,7 +762,7 @@ export default function Home() {
       </section>
 
       {/* Quick actions */}
-      <section aria-label="Add something">
+      <section aria-label="Add something" data-tour="home-add">
         <h2 className="mb-2 text-base font-semibold">Add</h2>
         <div className="grid grid-cols-4 gap-2 sm:gap-3">
           {quickActions.map((action) => {
