@@ -588,7 +588,7 @@ export default function LandingPage() {
                   ? undefined
                   : { duration: 5, repeat: Infinity, ease: "easeInOut" }
               }
-              className="absolute -bottom-5 -left-5 hidden items-center gap-3 rounded-xl border border-base-300 bg-base-100 p-4 shadow-xl sm:flex"
+              className="absolute -bottom-12 -left-5 hidden items-center gap-3 rounded-xl border border-base-300 bg-base-100 p-4 shadow-xl sm:flex"
             >
               <div className="rounded-lg bg-emerald-500/10 p-2">
                 <TrendingUp size={18} className="text-emerald-500" />

@@ -149,6 +149,10 @@ export default function GoogleAuthButton({
     <div ref={wrapperRef} className="relative w-full">
       <div
         ref={buttonRef}
+        // Google draws the button in an iframe. If the page says "dark" and the
+        // iframe says "light", the browser paints an opaque white box behind it.
+        // Matching the scheme keeps the iframe transparent.
+        style={{ colorScheme: "light" }}
         className={`flex min-h-[44px] w-full justify-center transition ${
           busy ? "pointer-events-none opacity-50" : ""
         }`}

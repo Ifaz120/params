@@ -18,9 +18,9 @@ export default function RegisterPage() {
         <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-indigo-600/15 blur-[120px] rounded-full" />
       </div>
 
-      <div className="relative w-full max-w-6xl grid lg:grid-cols-2 bg-[#111119] border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl">
+      <div className="relative w-full max-w-6xl grid lg:grid-cols-2 lg:min-h-[44rem] bg-[#111119] border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl">
         {/* Left branding panel */}
-        <section className="hidden lg:flex flex-col justify-between p-12 bg-gradient-to-br from-[#191529] via-[#171525] to-[#10101a] relative overflow-hidden">
+        <section className="hidden lg:flex flex-col justify-between gap-12 p-12 xl:p-14 bg-gradient-to-br from-[#191529] via-[#171525] to-[#10101a] relative overflow-hidden">
           <div className="absolute w-80 h-80 bg-violet-600/20 blur-[100px] rounded-full top-1/3 -left-20" />
 
           <Link href="/" aria-label="Params home" className="relative block w-fit">
