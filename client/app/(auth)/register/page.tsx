@@ -120,8 +120,15 @@ export default function RegisterPage() {
             </p>
 
             <p className="mt-4 text-center text-xs leading-5 text-gray-500">
-              By continuing, you agree to the Terms of Service and Privacy
-              Policy.
+              By continuing, you agree to the{" "}
+              <Link href="/terms" className="underline underline-offset-2 hover:text-violet-300">
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-violet-300">
+                Privacy Policy
+              </Link>
+              .
             </p>
 
             <p className="text-center text-sm text-gray-400 mt-8">

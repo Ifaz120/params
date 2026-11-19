@@ -124,8 +124,15 @@ export default function LoginPage() {
             </p>
 
             <p className="text-center text-xs text-gray-500 mt-8">
-              By continuing, you agree to the Terms of Service and Privacy
-              Policy.
+              By continuing, you agree to the{" "}
+              <Link href="/terms" className="underline underline-offset-2 hover:text-violet-300">
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-violet-300">
+                Privacy Policy
+              </Link>
+              .
             </p>
 
           </div>

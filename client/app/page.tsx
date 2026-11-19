@@ -985,12 +985,20 @@ export default function LandingPage() {
             management.
           </p>
 
-          <Link
-            href="/login"
-            className="text-xs text-base-content/55 transition-colors hover:text-violet-500"
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-base-content/55"
           >
-            Sign in to your account
-          </Link>
+            <Link href="/privacy" className="transition-colors hover:text-violet-500">
+              Privacy
+            </Link>
+            <Link href="/terms" className="transition-colors hover:text-violet-500">
+              Terms
+            </Link>
+            <Link href="/login" className="transition-colors hover:text-violet-500">
+              Sign in to your account
+            </Link>
+          </nav>
         </div>
       </footer>
     </main>

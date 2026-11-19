@@ -1,5 +1,5 @@
-// Where people can reach the owner. Left empty on purpose: set it to a real
-// address (for example "help@yourdomain.com") and the Help page shows an
-// email button. While it is empty, the Help page says contact details are
-// coming soon instead of showing a broken link.
-export const SUPPORT_EMAIL = "";
+// Where people can reach the owner. Shown on the Help page, the privacy
+// policy and the terms. Change it here when a domain email exists (for
+// example "help@yourdomain.com"). Do not leave it empty: the legal pages
+// would show a broken mail link. (Contact address set 2026-11-19.)
+export const SUPPORT_EMAIL = "params.support@gmail.com";

@@ -19,7 +19,6 @@ import {
   CircleHelp,
   LogOut,
   Search,
-  Bell,
   Sun,
   Moon,
   Sparkles,
@@ -382,27 +381,6 @@ export default function SideNav({
           </div>
 
           <div className="flex items-center gap-3">
-
-            <button
-              aria-label="Notifications"
-              className={`
-                relative rounded-xl p-2.5 transition
-                ${
-                  isDark
-                    ? "text-white/60 hover:bg-white/[0.06] hover:text-white"
-                    : "text-gray-500 hover:bg-violet-100 hover:text-violet-800"
-                }
-              `}
-            >
-              <Bell size={20} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-violet-400" />
-            </button>
-
-            <div
-              className={`h-7 w-px ${
-                isDark ? "bg-white/10" : "bg-gray-200"
-              }`}
-            />
 
             {/* Theme toggle */}
             <button
