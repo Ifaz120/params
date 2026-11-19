@@ -8,6 +8,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 
+const { trustProxyHops } = require("./config/proxy");
 const { generalLimiter } = require("./middleware/rateLimiters");
 const { notFound, errorHandler } = require("./middleware/errorHandlers");
 
@@ -23,16 +24,25 @@ const accountRoutes = require("./routes/accountRoutes");
 
 const app = express();
 
-// On Render, the app sits behind exactly one proxy, so the real visitor IP
-// is in X-Forwarded-For. Trusting it (only in production) lets the rate
-// limiter tell users apart. Everywhere else the header is ignored, so it
-// cannot be faked to dodge the limit.
-if (process.env.NODE_ENV === "production") {
-    app.set("trust proxy", 1);
+// On Render the app sits behind a proxy, so the real visitor IP is in
+// X-Forwarded-For. Trusting the right number of proxies (only in production)
+// lets the rate limiter tell users apart. Everywhere else the header is
+// ignored, so it cannot be faked to dodge the limit. See config/proxy.js.
+const proxyHops = trustProxyHops();
+if (proxyHops) {
+    app.set("trust proxy", proxyHops);
 }
 
 // Security headers (also removes the X-Powered-By header)
 app.use(helmet());
+
+// API answers are private to the signed-in user. Tell every cache on the
+// way (the browser, and Vercel's network now that /api goes through it)
+// never to store them, so one person's data can never be served to another.
+app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+});
 
 // Logging (kept quiet while running tests). "tiny" in production does not
 // log IP addresses or browser details.
