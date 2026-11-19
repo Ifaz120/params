@@ -13,6 +13,8 @@ const profileFields = (user) => ({
   timezone: user.timezone ?? "",
   needsOnboarding: user.needsOnboarding ?? false,
   profileCompletedAt: user.profileCompletedAt ?? null,
+  toursSeen: user.toursSeen ?? [],
+  toursOptOut: user.toursOptOut ?? false,
 });
 
 module.exports = { profileFields };

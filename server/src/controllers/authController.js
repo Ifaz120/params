@@ -307,7 +307,7 @@ const logout = async (req, res) => {
 const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select(
-      "name email picture avatar country currency timezone needsOnboarding profileCompletedAt"
+      "name email picture avatar country currency timezone needsOnboarding profileCompletedAt toursSeen toursOptOut"
     );
 
     if (!user) {

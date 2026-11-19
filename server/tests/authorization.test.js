@@ -36,6 +36,7 @@ const protectedRoutes = [
   ["patch", `/api/calendar-events/${someId}`],
   ["delete", `/api/calendar-events/${someId}`],
   ["get", "/api/calendar?startDate=2026-01-01&endDate=2026-01-31"],
+  ["post", "/api/account/tours"],
 ];
 
 describe("authorization", () => {

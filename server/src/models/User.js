@@ -79,6 +79,20 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Product tour state. Optional, so accounts created before the tours
+    // existed need no migration: a missing field reads as "nothing seen".
+    // Names of the pages whose tour was finished or skipped.
+    toursSeen: {
+      type: [String],
+      default: [],
+    },
+
+    // True after "Skip all tours": no tour starts by itself any more.
+    toursOptOut: {
+      type: Boolean,
+      default: false,
+    },
+
     // Bumped to invalidate every login session issued earlier (for example
     // when a password account is connected to Google). Accounts created
     // before this field existed are treated as version 0.

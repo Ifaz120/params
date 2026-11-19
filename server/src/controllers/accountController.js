@@ -7,6 +7,8 @@ const User = require("../models/User");
 const userOwnedModels = require("../models/userOwnedModels");
 const { profileSchema } = require("../validation/profileSchema");
 const { cookieOptions } = require("../config/cookie");
+const { tourSchema } = require("../validation/tourSchema");
+const { sendValidationError } = require("../validation/validate");
 const { profileFields } = require("../utils/profileFields");
 
 const notFound = (res) =>
@@ -52,6 +54,25 @@ const skipOnboarding = async (req, res) => {
 
   user.needsOnboarding = false;
   await user.save();
+
+  return res.status(200).json({ success: true, user: profileFields(user) });
+};
+
+// POST /api/account/tours   body: { tour: "balance" } or { all: true }
+// Remembers that a page's product tour was finished or skipped, or that the
+// user chose "Skip all tours". $addToSet is atomic and never duplicates, so
+// saving the same tour twice (or from two tabs) is harmless. It changes
+// only these two fields on the caller's own account.
+const markTourSeen = async (req, res) => {
+  const parsed = tourSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return sendValidationError(res, parsed.error);
+
+  const update = "all" in parsed.data
+    ? { $set: { toursOptOut: true } }
+    : { $addToSet: { toursSeen: parsed.data.tour } };
+
+  const user = await User.findByIdAndUpdate(req.user.id, update, { returnDocument: "after" });
+  if (!user) return notFound(res);
 
   return res.status(200).json({ success: true, user: profileFields(user) });
 };
@@ -149,6 +170,7 @@ const deleteAccount = async (req, res) => {
 module.exports = {
   updateProfile,
   skipOnboarding,
+  markTourSeen,
   logoutEverywhere,
   exportData,
   deleteAccount,
