@@ -42,6 +42,9 @@ const transactionSchema = new mongoose.Schema({
   }
 );
 
+// The list endpoint asks for one user's transactions, newest first.
+transactionSchema.index({ userId: 1, date: -1 });
+
 const Transaction = mongoose.model("Transaction", transactionSchema);
 
 module.exports = Transaction;

@@ -71,6 +71,9 @@ workShiftSchema.index(
   }
 );
 
+// The list endpoint asks for one user's shifts, newest first.
+workShiftSchema.index({ userId: 1, date: -1 });
+
 const WorkShift = mongoose.model("WorkShift", workShiftSchema);
 
 module.exports = WorkShift;

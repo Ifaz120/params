@@ -2,6 +2,7 @@
 const mongoose = require("mongoose");
 
 const Course = require("../models/Course");
+const Assignment = require("../models/Assignment");
 const Routine = require("../models/Routine");
 const RoutineOverride = require("../models/RoutineOverride");
 const {
@@ -172,33 +173,74 @@ const updateCourse = async (req, res) => {
 };
 
 // DELETE /api/study/courses/:id
+// Deleting a course also clears it from this user's assignments, weekly
+// routine entries and one-day overrides, so nothing keeps pointing at a course
+// that no longer exists. The assignments and entries themselves stay. All of it
+// succeeds or fails together. Only rows of the same user are touched.
 const deleteCourse = async (req, res) => {
+  if (rejectInvalidCourseId(req, res)) return;
+
+  const session = await mongoose.startSession();
+
   try {
-    if (rejectInvalidCourseId(req, res)) return;
+    await session.withTransaction(async () => {
+      const course = await Course.findOneAndDelete(
+        { _id: req.params.id, userId: req.user.id },
+        { session }
+      );
 
-    const course = await Course.findOneAndDelete({
-      _id: req.params.id,
-      userId: req.user.id,
+      if (!course) {
+        const error = new Error("Course not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const mine = { userId: req.user.id };
+      const clearEntries = {
+        $set: { "entries.$[entry].courseId": null },
+      };
+      const entryOptions = {
+        session,
+        arrayFilters: [{ "entry.courseId": course._id }],
+      };
+
+      await Assignment.updateMany(
+        { ...mine, courseId: course._id },
+        { $set: { courseId: null } },
+        { session }
+      );
+      await Routine.updateMany(
+        { ...mine, "entries.courseId": course._id },
+        clearEntries,
+        entryOptions
+      );
+      await RoutineOverride.updateMany(
+        { ...mine, "entries.courseId": course._id },
+        clearEntries,
+        entryOptions
+      );
     });
-
-    if (!course) {
-      return res.status(404).json({
-        success: false,
-        message: "Course not found.",
-      });
-    }
 
     return res.status(200).json({
       success: true,
       message: "Course deleted successfully.",
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     console.error("Delete course error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to delete course.",
     });
+  } finally {
+    await session.endSession();
   }
 };
 
