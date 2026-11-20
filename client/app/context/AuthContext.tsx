@@ -16,7 +16,7 @@ import { ApiError, apiRequest } from "@/lib/api";
 // NOT look like "signed out", so those failures are retried.
 const SESSION_CHECK_TIMEOUT_MS = 15_000;
 const SESSION_RETRY_DELAY_MS = 4_000;
-const SESSION_MAX_ATTEMPTS = 12; // about two minutes in total
+const SESSION_MAX_ATTEMPTS = 7; // at most 7 x (15 s + 4 s), a little over two minutes
 
 export type User = {
   _id: string;

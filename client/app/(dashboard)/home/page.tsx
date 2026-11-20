@@ -528,9 +528,18 @@ export default function Home() {
             {loading ? (
               <RowSkeleton />
             ) : todayEvents.length === 0 ? (
-              <p className="py-6 text-center text-sm text-base-content/65">
-                Nothing scheduled today.
-              </p>
+              <div className="flex flex-col items-center py-4 text-center">
+                <p className="text-sm text-base-content/65">
+                  Nothing scheduled today.
+                </p>
+                <Link
+                  href="/calendar?new=1"
+                  className={`mt-2 flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-violet-600 dark:text-violet-400 ${focusRing}`}
+                >
+                  <Plus size={16} aria-hidden />
+                  Add an event
+                </Link>
+              </div>
             ) : (
               <ul className="space-y-2">
                 {todayEvents.map((event, index) => {

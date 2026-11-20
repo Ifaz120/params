@@ -6,7 +6,8 @@
 //
 // - The tour starts BY ITSELF once, the first time a signed-in user opens the
 //   page (when `ready` is true, the user has not seen it, and has not chosen
-//   "Skip all tours"). Finishing or skipping it is saved on their account, so
+//   "Skip all tours"). Opening the page with `?tour=1` (the links on the Help
+//   page) runs it as a replay instead, whatever was seen before. Finishing or skipping it is saved on their account, so
 //   it never comes back on another device either.
 // - `start()` runs it again on demand (the ? button), without saving anything
 //   new and without the "Skip all tours" link.
@@ -179,12 +180,22 @@ export function usePageTour(tour: TourName, ready: boolean) {
   const eligible = !!user && !alreadySeen && !handledThisSession.has(tour);
 
   useEffect(() => {
-    if (!ready || !eligible) return;
+    if (!ready) return;
 
     const timer = window.setTimeout(() => {
       // Do not interrupt someone who already opened a form.
       if (document.querySelector("[role='dialog']")) return;
-      run(true);
+
+      // "?tour=1" (from the Help page): replay it, then tidy the address.
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("tour") === "1") {
+        url.searchParams.delete("tour");
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+        run(false);
+        return;
+      }
+
+      if (eligible) run(true);
     }, AUTO_START_DELAY_MS);
 
     return () => window.clearTimeout(timer);

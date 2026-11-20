@@ -113,7 +113,7 @@ export const fixes: Qa[] = [
     q: "The first page takes a long time to load",
     a: [
       "Params runs on free hosting that goes to sleep after about 15 minutes without use. The first request can take up to a minute while it wakes up.",
-      "Wait for it to finish. After that, the app is fast again.",
+      "You will see a “Params is waking up” message. Wait for it: the page opens by itself, and you stay signed in. After that, the app is fast again.",
     ],
   },
   {
@@ -191,6 +191,13 @@ export const faqs: Qa[] = [
     ],
   },
   {
+    q: "How do I see a page tour again?",
+    a: [
+      "Tap the “?” button next to the page title, or choose a page under Tours on this page.",
+      "A tour starts by itself only the first time you open a page. If you chose “Don't show tours again”, none start by themselves, but the “?” buttons still work.",
+    ],
+  },
+  {
     q: "Can I sign in with an email and password?",
     a: ["Not at the moment. Params uses Google sign-in only."],
   },
@@ -200,10 +207,21 @@ export const faqs: Qa[] = [
   },
 ];
 
+// The short guided tour of each page. "?tour=1" makes the page start it.
+export const tours = [
+  { id: "home", label: "Home", href: "/home?tour=1" },
+  { id: "tasks", label: "Tasks", href: "/tasks?tour=1" },
+  { id: "study", label: "Study", href: "/study?tour=1" },
+  { id: "balance", label: "Balance", href: "/balance?tour=1" },
+  { id: "calendar", label: "Calendar", href: "/calendar?tour=1" },
+  { id: "work", label: "Work", href: "/work?tour=1" },
+];
+
 // Jump links shown in the top card.
 export const sections = [
   { id: "start", label: "Get started" },
   { id: "guides", label: "Guides" },
+  { id: "tours", label: "Tours" },
   { id: "fixes", label: "Fixes" },
   { id: "faq", label: "Questions" },
   { id: "contact", label: "Contact" },

@@ -4,6 +4,7 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   CheckSquare,
+  CircleHelp,
   GraduationCap,
   House,
   LifeBuoy,
@@ -17,7 +18,7 @@ import Disclosure from "@/components/ui/disclosure";
 import PageHeader from "@/components/ui/page-header";
 import { SUPPORT_EMAIL } from "@/lib/support";
 
-import { faqs, fixes, guides, quickStart, sections } from "./_content";
+import { faqs, fixes, guides, quickStart, sections, tours } from "./_content";
 
 const guideIcons: Record<string, LucideIcon> = {
   home: House,
@@ -147,6 +148,25 @@ export default function HelpPage() {
                 Open {guide.title}
               </Link>
             </Disclosure>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        id="tours"
+        title="Tours"
+        description="A short walk through a page. Pick one to open that page and start it."
+      >
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {tours.map((tour) => (
+            <Link
+              key={tour.id}
+              href={tour.href}
+              className="press flex min-h-11 items-center justify-center gap-2 rounded-xl border border-base-300 bg-base-100 px-4 text-sm font-medium transition-colors hover:bg-base-200"
+            >
+              <CircleHelp size={16} aria-hidden="true" className="text-primary" />
+              {tour.label} tour
+            </Link>
           ))}
         </div>
       </Section>
