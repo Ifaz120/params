@@ -368,3 +368,60 @@ button, [role="button"] {
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Bottom sheet (Balance "Owed to you"). On phones it slides up from the
+   bottom edge and leaves the same way (enter and exit share one path); from
+   `lg` up it is a centred window that fades and scales slightly. Radix waits
+   for the "closed" animation before removing it. `transform` is free to use
+   here: Tailwind's translate utilities use the separate `translate` property.
+   ------------------------------------------------------------------------- */
+.sheet-overlay[data-state="open"] {
+  animation: sheet-fade-in 300ms ease-out;
+}
+.sheet-overlay[data-state="closed"] {
+  animation: sheet-fade-out 200ms ease-in forwards;
+}
+.sheet-panel[data-state="open"] {
+  animation: sheet-slide-in 380ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.sheet-panel[data-state="closed"] {
+  animation: sheet-slide-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes sheet-slide-in {
+  from { transform: translateY(100%); }
+}
+@keyframes sheet-slide-out {
+  to { transform: translateY(100%); }
+}
+@keyframes sheet-pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes sheet-pop-out {
+  to { opacity: 0; transform: scale(0.97); }
+}
+@keyframes sheet-fade-in {
+  from { opacity: 0; }
+}
+@keyframes sheet-fade-out {
+  to { opacity: 0; }
+}
+
+@media (min-width: 64rem) {
+  .sheet-panel[data-state="open"] {
+    animation: sheet-pop-in 220ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .sheet-panel[data-state="closed"] {
+    animation: sheet-pop-out 160ms ease-in forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel[data-state="open"] {
+    animation: sheet-fade-in 150ms ease-out;
+  }
+  .sheet-panel[data-state="closed"] {
+    animation: sheet-fade-out 150ms ease-in forwards;
+  }
+}

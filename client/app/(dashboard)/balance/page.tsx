@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Plus,
   ArrowDownRight,
@@ -52,11 +53,11 @@ import { usePageTour } from "@/hooks/usePageTour";
 import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
-import PayShiftsDialog from "@/components/work/pay-shifts-dialog";
 
 import CategoryBreakdown from "./_components/category-breakdown";
 import DayPicker from "./_components/day-picker";
 import OwedCard from "./_components/owed-card";
+import OwedSheet from "./_components/owed-sheet";
 import PeriodBar from "./_components/period-bar";
 import {
   expenseText,
@@ -123,12 +124,12 @@ const filterOptions: { value: Filter; label: string }[] = [
   { value: "expense", label: "Expenses" },
 ];
 
-export default function BalancePage() {
+// useSearchParams needs a Suspense boundary, so the page is wrapped below.
+function BalanceContent() {
   // Money and dates follow the saved currency, country and timezone.
   const {
     formatMoney,
     formatWeekdayDate,
-    formatHours,
     formatMonth,
     todayKey,
     yesterdayKey,
@@ -145,8 +146,36 @@ export default function BalancePage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   // Completed shifts whose pay has not arrived ("Owed to you").
   const [owedShifts, setOwedShifts] = useState<WorkShift[]>([]);
-  const [payShifts, setPayShifts] = useState<WorkShift[]>([]);
-  const [payOpen, setPayOpen] = useState(false);
+
+  // The "Owed to you" sheet is open while the address has ?owed=1. Opening
+  // adds a history entry, so the phone's Back button closes the sheet instead
+  // of leaving Balance, and /balance?owed=1 can be linked to directly.
+  const sheetRequested = useSearchParams().get("owed") === "1";
+  const pushedSheetEntry = useRef(false);
+
+  useEffect(() => {
+    // Back (or forward) moved off our entry: it is no longer ours to pop.
+    const onPopState = () => {
+      pushedSheetEntry.current = false;
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const openOwedSheet = () => {
+    window.history.pushState(null, "", "?owed=1");
+    pushedSheetEntry.current = true;
+  };
+
+  const closeOwedSheet = () => {
+    if (pushedSheetEntry.current) {
+      pushedSheetEntry.current = false;
+      window.history.back();
+    } else {
+      // Opened from a link: drop the parameter without adding history.
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  };
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -192,7 +221,7 @@ export default function BalancePage() {
         setOwedShifts(
           shiftResponse.data
             .filter(isOwed)
-            .sort((a, b) => a.date.localeCompare(b.date))
+            .sort((a, b) => a.date.localeCompare(b.date)) // oldest first
         );
       }
 
@@ -278,11 +307,6 @@ export default function BalancePage() {
     () => Math.round(owedShifts.reduce((sum, s) => sum + shiftEarnings(s), 0) * 100) / 100,
     [owedShifts]
   );
-
-  const openPayment = (shifts: WorkShift[]) => {
-    setPayShifts(shifts);
-    setPayOpen(true);
-  };
 
   // After a payday: show the period the new income landed in, then reload.
   const handlePaid = async (result: PayShiftsResponse["data"]) => {
@@ -633,9 +657,7 @@ export default function BalancePage() {
             <OwedCard
               shifts={owedShifts}
               formatMoney={formatMoney}
-              formatWeekdayDate={formatWeekdayDate}
-              formatHours={formatHours}
-              onPay={openPayment}
+              onReview={openOwedSheet}
             />
           </div>
         )}
@@ -1030,11 +1052,11 @@ export default function BalancePage() {
         </DialogContent>
       </Dialog>
 
-      {/* Payday for owed shifts */}
-      <PayShiftsDialog
-        open={payOpen}
-        onOpenChange={setPayOpen}
-        shifts={payShifts}
+      {/* "Owed to you": pick the shifts a payday covers, then pay them */}
+      <OwedSheet
+        open={sheetRequested && !loading && owedShifts.length > 0}
+        onClose={closeOwedSheet}
+        shifts={owedShifts}
         onPaid={handlePaid}
       />
 
@@ -1063,5 +1085,13 @@ export default function BalancePage() {
         variant="danger"
       />
     </div>
+  );
+}
+
+export default function BalancePage() {
+  return (
+    <Suspense fallback={null}>
+      <BalanceContent />
+    </Suspense>
   );
 }

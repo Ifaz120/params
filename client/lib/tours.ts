@@ -183,7 +183,7 @@ export const TOURS: Partial<Record<TourName, TourDefinition>> = {
         target: "balance-owed",
         title: "Owed to you",
         description:
-          "Shifts you finished but haven't been paid for yet. They are not in your balance. On payday, tick the shifts it covers and tap Mark as paid.",
+          "Shifts you finished but haven't been paid for yet. They are not in your balance. On payday, tap Review and mark as paid, pick the weeks it covers, and confirm the amounts.",
         side: "top",
       },
       {

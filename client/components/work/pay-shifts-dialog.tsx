@@ -37,6 +37,11 @@ type PayShiftsDialogProps = {
 // the shift's name and must stay narrow.
 const amountInputClasses = inputClasses.replace("w-full ", "");
 
+export const payDescription = (count: number) =>
+  count === 1
+    ? "Check the amount you received. It is added to your balance as income."
+    : `Check what you received for each of these ${count} shifts. Each one is added to your balance as its own income.`;
+
 const hasAtMostTwoDecimals = (n: number) =>
   Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 
@@ -81,19 +86,32 @@ export default function PayShiftsDialog({
   );
 }
 
-function PayShiftsForm({
-  shifts,
-  saving,
-  setSaving,
-  onCancel,
-  onPaid,
-}: {
+type PayShiftsFormProps = {
   shifts: WorkShift[];
   saving: boolean;
   setSaving: (saving: boolean) => void;
   onCancel: () => void;
   onPaid: (result: PayShiftsResponse["data"]) => Promise<void>;
-}) {
+  // The Balance sheet shows its own title bar, and its secondary button
+  // goes back a step instead of cancelling.
+  hideHeader?: boolean;
+  cancelLabel?: string;
+  // Extra classes for the button row (the sheet pins it to the bottom).
+  footerClassName?: string;
+};
+
+// The payment day, one amount per shift and the total. Used by the dialog
+// above (Work) and as the second step of Balance's "Owed to you" sheet.
+export function PayShiftsForm({
+  shifts,
+  saving,
+  setSaving,
+  onCancel,
+  onPaid,
+  hideHeader = false,
+  cancelLabel = "Cancel",
+  footerClassName = "",
+}: PayShiftsFormProps) {
   const { formatMoney, formatWeekdayDate, formatHours, todayKey, currency } =
     useFormatters();
 
@@ -160,14 +178,12 @@ function PayShiftsForm({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="text-xl">Mark as paid</DialogTitle>
-        <DialogDescription>
-          {single
-            ? "Check the amount you received. It is added to your balance as income."
-            : `Check what you received for each of these ${shifts.length} shifts. Each one is added to your balance as its own income.`}
-        </DialogDescription>
-      </DialogHeader>
+      {!hideHeader && (
+        <DialogHeader>
+          <DialogTitle className="text-xl">Mark as paid</DialogTitle>
+          <DialogDescription>{payDescription(shifts.length)}</DialogDescription>
+        </DialogHeader>
+      )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <FormField
@@ -258,14 +274,14 @@ function PayShiftsForm({
           </p>
         </div>
 
-        <DialogFooter className="mt-2">
+        <DialogFooter className={`mt-2 ${footerClassName}`}>
           <button
             type="button"
             onClick={onCancel}
             disabled={saving}
             className="press min-h-12 rounded-xl border border-base-300 px-5 text-sm font-medium text-base-content/80 transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Cancel
+            {cancelLabel}
           </button>
 
           <SubmitButton
