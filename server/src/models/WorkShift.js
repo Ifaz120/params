@@ -54,6 +54,24 @@ const workShiftSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    // Whether the money for a completed shift has been received.
+    //   true  = paid: `transactionId` points to its income Transaction.
+    //   false = owed: completed, but the employer has not paid yet, so there
+    //           is no Transaction. Balance lists it under "Owed to you".
+    //   null  = not decided: scheduled shifts, and completed shifts saved
+    //           before this field existed (those were always paid on
+    //           completion, so code treats only `false` as owed).
+    paid: {
+      type: Boolean,
+      default: null,
+    },
+
+    // The day the money arrived (the date of its income Transaction).
+    paidAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

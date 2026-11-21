@@ -20,6 +20,8 @@ const protectedRoutes = [
   ["post", "/api/work-shifts"],
   ["patch", `/api/work-shifts/${someId}`],
   ["patch", `/api/work-shifts/${someId}/complete`],
+  ["patch", `/api/work-shifts/${someId}/reopen`],
+  ["post", "/api/work-shifts/pay"],
   ["delete", `/api/work-shifts/${someId}`],
   ["get", "/api/assignments"],
   ["post", "/api/assignments"],
