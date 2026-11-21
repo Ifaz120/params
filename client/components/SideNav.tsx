@@ -19,7 +19,6 @@ import {
   Settings,
   CircleHelp,
   LogOut,
-  Search,
   Sun,
   Moon,
   X,
@@ -327,52 +326,6 @@ export default function SideNav({
             >
               <Logo height={32} />
             </Link>
-
-            <div
-              className={`
-                hidden w-full max-w-[420px] items-center gap-3
-                rounded-xl border px-4 py-3 sm:flex
-                ${
-                  isDark
-                    ? "border-violet-400/20 bg-white/[0.04]"
-                    : "border-violet-200 bg-gray-50"
-                }
-              `}
-            >
-              <Search
-                size={18}
-                className={`shrink-0 ${
-                  isDark ? "text-violet-300/60" : "text-violet-500"
-                }`}
-              />
-
-              <input
-                type="text"
-                placeholder="Search anything..."
-                className={`
-                  w-full bg-transparent text-sm outline-none
-                  ${
-                    isDark
-                      ? "text-white placeholder:text-white/30"
-                      : "text-gray-900 placeholder:text-gray-400"
-                  }
-                `}
-              />
-
-              <span
-                className={`
-                  hidden whitespace-nowrap rounded-md border px-2 py-1
-                  text-[10px] md:block
-                  ${
-                    isDark
-                      ? "border-white/10 text-white/40"
-                      : "border-gray-200 text-gray-400"
-                  }
-                `}
-              >
-                Ctrl + K
-              </span>
-            </div>
           </div>
 
           <div className="flex items-center gap-3">

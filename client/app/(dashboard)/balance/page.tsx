@@ -24,6 +24,13 @@ import {
   type PeriodMode,
 } from "@/lib/period";
 import { useFormatters } from "@/hooks/useFormatters";
+import {
+  isOwed,
+  shiftEarnings,
+  type PayShiftsResponse,
+  type WorkShift,
+  type WorkShiftsResponse,
+} from "@/lib/work";
 
 import {
   Dialog,
@@ -45,9 +52,11 @@ import { usePageTour } from "@/hooks/usePageTour";
 import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
+import PayShiftsDialog from "@/components/work/pay-shifts-dialog";
 
 import CategoryBreakdown from "./_components/category-breakdown";
 import DayPicker from "./_components/day-picker";
+import OwedCard from "./_components/owed-card";
 import PeriodBar from "./_components/period-bar";
 import {
   expenseText,
@@ -119,6 +128,7 @@ export default function BalancePage() {
   const {
     formatMoney,
     formatWeekdayDate,
+    formatHours,
     formatMonth,
     todayKey,
     yesterdayKey,
@@ -133,6 +143,10 @@ export default function BalancePage() {
   });
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  // Completed shifts whose pay has not arrived ("Owed to you").
+  const [owedShifts, setOwedShifts] = useState<WorkShift[]>([]);
+  const [payShifts, setPayShifts] = useState<WorkShift[]>([]);
+  const [payOpen, setPayOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -165,13 +179,22 @@ export default function BalancePage() {
     try {
       setLoadError("");
 
-      const [summaryResponse, transactionResponse] = await Promise.all([
+      const [summaryResponse, transactionResponse, shiftResponse] = await Promise.all([
         apiRequest<SummaryResponse>("/transactions/summary"),
         apiRequest<TransactionsResponse>("/transactions"),
+        // Owed shifts are extra: if they fail to load, Balance still works.
+        apiRequest<WorkShiftsResponse>("/work-shifts").catch(() => null),
       ]);
 
       setSummary(summaryResponse.data);
       setTransactions(transactionResponse.data);
+      if (shiftResponse) {
+        setOwedShifts(
+          shiftResponse.data
+            .filter(isOwed)
+            .sort((a, b) => a.date.localeCompare(b.date))
+        );
+      }
 
       return true;
     } catch (err) {
@@ -249,6 +272,28 @@ export default function BalancePage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const owedTotal = useMemo(
+    () => Math.round(owedShifts.reduce((sum, s) => sum + shiftEarnings(s), 0) * 100) / 100,
+    [owedShifts]
+  );
+
+  const openPayment = (shifts: WorkShift[]) => {
+    setPayShifts(shifts);
+    setPayOpen(true);
+  };
+
+  // After a payday: show the period the new income landed in, then reload.
+  const handlePaid = async (result: PayShiftsResponse["data"]) => {
+    const paidDay = result.shifts[0]?.paidAt ? dayKey(result.shifts[0].paidAt) : "";
+
+    if (paidDay && range && !isInRange(paidDay, range)) {
+      setAnchor(paidDay);
+      setSelectedDay(null);
+    }
+
+    await fetchData();
   };
 
   // Open delete confirmation.
@@ -540,13 +585,25 @@ export default function BalancePage() {
             </div>
           </dl>
 
-          {mode !== "all" && !loading && (
-            <p className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-white/20 pt-3 text-sm text-primary-content/85">
-              <span>Balance overall</span>
-              <span className="font-semibold tabular-nums [overflow-wrap:anywhere]">
-                {formatMoney(summary.balance)}
-              </span>
-            </p>
+          {!loading && (mode !== "all" || owedTotal > 0) && (
+            <div className="mt-4 space-y-1.5 border-t border-white/20 pt-3 text-sm text-primary-content/85">
+              {mode !== "all" && (
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span>Balance overall</span>
+                  <span className="font-semibold tabular-nums [overflow-wrap:anywhere]">
+                    {formatMoney(summary.balance)}
+                  </span>
+                </p>
+              )}
+              {owedTotal > 0 && (
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span>Owed to you, not yet in balance</span>
+                  <span className="font-semibold tabular-nums [overflow-wrap:anywhere]">
+                    {formatMoney(owedTotal)}
+                  </span>
+                </p>
+              )}
+            </div>
           )}
         </section>
 
@@ -570,6 +627,18 @@ export default function BalancePage() {
             Add expense
           </button>
         </div>
+
+        {!loading && !loadError && owedShifts.length > 0 && (
+          <div data-tour="balance-owed">
+            <OwedCard
+              shifts={owedShifts}
+              formatMoney={formatMoney}
+              formatWeekdayDate={formatWeekdayDate}
+              formatHours={formatHours}
+              onPay={openPayment}
+            />
+          </div>
+        )}
 
         {!loading && !loadError && (
           <div data-tour="balance-categories">
@@ -774,7 +843,7 @@ export default function BalancePage() {
                           <p className="truncate text-sm text-base-content/60">
                             {transaction.description ||
                               (isShiftEarning
-                                ? "Completed work shift"
+                                ? "Paid work shift"
                                 : isIncome
                                   ? "Income"
                                   : "Expense")}
@@ -960,6 +1029,14 @@ export default function BalancePage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Payday for owed shifts */}
+      <PayShiftsDialog
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        shifts={payShifts}
+        onPaid={handlePaid}
+      />
 
       {/* Delete confirmation */}
       <ConfirmDialog

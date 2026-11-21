@@ -176,8 +176,15 @@ export const TOURS: Partial<Record<TourName, TourDefinition>> = {
         target: "balance-add",
         title: "Add money in or out",
         description:
-          "Tap one of these to record income or an expense. Money from completed Work shifts shows up here by itself, so you don't add it twice.",
+          "Tap one of these to record income or an expense. Money from paid Work shifts shows up here by itself, so you don't add it twice.",
         side: "bottom",
+      },
+      {
+        target: "balance-owed",
+        title: "Owed to you",
+        description:
+          "Shifts you finished but haven't been paid for yet. They are not in your balance. On payday, tick the shifts it covers and tap Mark as paid.",
+        side: "top",
       },
       {
         target: "balance-period",
@@ -272,7 +279,7 @@ export const TOURS: Partial<Record<TourName, TourDefinition>> = {
         target: "work-shift",
         title: "Complete a shift",
         description:
-          "After you have worked a shift, tap Complete shift. The earnings are added to your Balance automatically. Tapped by mistake? Reopen it and they are taken out again.",
+          "After you have worked a shift, tap Complete shift and say whether you have been paid. Paid: the earnings go straight into Balance. Not yet: they wait in Balance under Owed to you until payday. Tapped by mistake? Reopen the shift.",
         side: "top",
       },
     ],

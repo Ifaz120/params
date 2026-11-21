@@ -3,8 +3,10 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  BadgeCheck,
   BriefcaseBusiness,
   CheckCircle2,
+  Clock3,
   Pencil,
   Plus,
   RefreshCw,
@@ -15,6 +17,13 @@ import {
 import { apiRequest } from "@/lib/api";
 import { notify } from "@/lib/notifications";
 import { useFormatters } from "@/hooks/useFormatters";
+import {
+  isOwed,
+  owedText,
+  shiftEarnings,
+  type WorkShift,
+  type WorkShiftsResponse,
+} from "@/lib/work";
 
 import {
   Dialog,
@@ -36,18 +45,9 @@ import { usePageTour } from "@/hooks/usePageTour";
 import SearchInput from "@/components/ui/search-input";
 import SegmentedControl from "@/components/ui/segmented-control";
 import SubmitButton from "@/components/ui/submit-button";
+import PayShiftsDialog from "@/components/work/pay-shifts-dialog";
 
-type WorkShift = {
-  _id: string;
-  title: string;
-  date: string;
-  durationHours: number;
-  hourlyRate: number;
-  notes: string;
-  status: "scheduled" | "completed";
-  transactionId: string | null;
-  completedAt: string | null;
-};
+import CompleteShiftDialog from "./_components/complete-shift-dialog";
 
 type ShiftForm = {
   title: string;
@@ -58,7 +58,7 @@ type ShiftForm = {
 };
 
 type FilterType = "all" | "scheduled" | "completed";
-type ConfirmAction = "complete" | "reopen" | "delete";
+type ConfirmAction = "reopen" | "delete";
 
 const createInitialForm = (today: string): ShiftForm => ({
   title: "",
@@ -107,15 +107,18 @@ function WorkContent() {
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>("delete");
   const [selectedShift, setSelectedShift] = useState<WorkShift | null>(null);
 
+  // "Have you been paid?" when completing, and "Mark as paid" for owed shifts.
+  const [completingShift, setCompletingShift] = useState<WorkShift | null>(null);
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const [completeSaving, setCompleteSaving] = useState<"paid" | "owed" | null>(null);
+  const [payingShift, setPayingShift] = useState<WorkShift | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
+
   const fetchShifts = useCallback(async () => {
     try {
       setLoadError("");
 
-      const response = await apiRequest<{
-        success: boolean;
-        count: number;
-        data: WorkShift[];
-      }>("/work-shifts");
+      const response = await apiRequest<WorkShiftsResponse>("/work-shifts");
 
       setShifts(response.data);
       return true;
@@ -136,8 +139,12 @@ function WorkContent() {
   const stats = useMemo(() => {
     const completed = shifts.filter((shift) => shift.status === "completed");
     const scheduled = shifts.filter((shift) => shift.status === "scheduled");
+    const owed = completed.filter(isOwed);
 
     return {
+      owedTotal:
+        Math.round(owed.reduce((sum, shift) => sum + shiftEarnings(shift), 0) * 100) / 100,
+      owedCount: owed.length,
       totalEarnings: completed.reduce(
         (sum, shift) => sum + shift.durationHours * shift.hourlyRate,
         0
@@ -169,7 +176,8 @@ function WorkContent() {
     });
   }, [shifts, filter, search]);
 
-  // Upcoming shifts first, soonest on top; completed ones below, latest on top.
+  // Upcoming shifts first, soonest on top; then shifts still waiting for
+  // payment, oldest on top (owed longest); then paid ones, latest on top.
   const sections = useMemo(() => {
     const byDate = (a: WorkShift, b: WorkShift) =>
       a.date.localeCompare(b.date);
@@ -178,13 +186,16 @@ function WorkContent() {
       .filter((shift) => shift.status === "scheduled")
       .sort(byDate);
 
+    const owed = filteredShifts.filter(isOwed).sort(byDate);
+
     const completed = filteredShifts
-      .filter((shift) => shift.status === "completed")
+      .filter((shift) => shift.status === "completed" && !isOwed(shift))
       .sort((a, b) => byDate(b, a));
 
     return [
       { key: "scheduled", label: "Upcoming", items: upcoming },
-      { key: "completed", label: "Completed", items: completed },
+      { key: "owed", label: "Awaiting payment", items: owed },
+      { key: "completed", label: "Completed and paid", items: completed },
     ].filter((section) => section.items.length > 0);
   }, [filteredShifts]);
 
@@ -291,23 +302,15 @@ function WorkContent() {
     try {
       setActionLoading(true);
 
-      if (confirmAction === "complete") {
-        await apiRequest(`/work-shifts/${shift._id}/complete`, {
-          method: "PATCH",
-        });
-
-        notify.success(
-          `Shift completed. ${formatMoney(
-            shift.durationHours * shift.hourlyRate
-          )} added to your income.`
-        );
-      } else if (confirmAction === "reopen") {
+      if (confirmAction === "reopen") {
         await apiRequest(`/work-shifts/${shift._id}/reopen`, {
           method: "PATCH",
         });
 
         notify.success(
-          "Shift reopened. Its earnings were removed from your balance."
+          isOwed(shift)
+            ? "Shift reopened. It is no longer waiting for payment."
+            : "Shift reopened. Its earnings were removed from your balance."
         );
       } else {
         await apiRequest(`/work-shifts/${shift._id}`, {
@@ -315,7 +318,7 @@ function WorkContent() {
         });
 
         notify.success(
-          shift.status === "completed"
+          shift.status === "completed" && !isOwed(shift)
             ? "Shift deleted. Its earnings were removed from your balance."
             : "Shift deleted."
         );
@@ -329,15 +332,55 @@ function WorkContent() {
       notify.error(
         err instanceof Error
           ? err.message
-          : confirmAction === "complete"
-            ? "Couldn't complete the shift."
-            : confirmAction === "reopen"
-              ? "Couldn't reopen the shift."
-              : "Couldn't delete the shift."
+          : confirmAction === "reopen"
+            ? "Couldn't reopen the shift."
+            : "Couldn't delete the shift."
       );
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const openCompletion = (shift: WorkShift) => {
+    setCompletingShift(shift);
+    setCompleteOpen(true);
+  };
+
+  // The answer to "Have you been paid?": paid adds the income now, not paid
+  // leaves the shift owed (Balance > Owed to you).
+  const handleComplete = async (paid: boolean) => {
+    if (!completingShift || completeSaving) return;
+
+    const shift = completingShift;
+
+    try {
+      setCompleteSaving(paid ? "paid" : "owed");
+
+      await apiRequest(`/work-shifts/${shift._id}/complete`, {
+        method: "PATCH",
+        body: JSON.stringify({ paid }),
+      });
+
+      notify.success(
+        paid
+          ? `Shift completed. ${formatMoney(shiftEarnings(shift))} added to your balance.`
+          : `Shift completed. ${formatMoney(shiftEarnings(shift))} is waiting under Owed to you in Balance.`
+      );
+
+      setCompleteOpen(false);
+      await fetchShifts();
+    } catch (err) {
+      notify.error(
+        err instanceof Error ? err.message : "Couldn't complete the shift."
+      );
+    } finally {
+      setCompleteSaving(null);
+    }
+  };
+
+  const openPayment = (shift: WorkShift) => {
+    setPayingShift(shift);
+    setPayOpen(true);
   };
 
   const closeConfirmation = (open: boolean) => {
@@ -430,6 +473,18 @@ function WorkContent() {
               </dd>
             </div>
           </dl>
+
+          {!loading && stats.owedCount > 0 && (
+            <p className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-white/20 pt-3 text-sm text-primary-content/85">
+              <span>
+                Awaiting payment ({stats.owedCount}{" "}
+                {stats.owedCount === 1 ? "shift" : "shifts"})
+              </span>
+              <span className="font-semibold tabular-nums [overflow-wrap:anywhere]">
+                {formatMoney(stats.owedTotal)}
+              </span>
+            </p>
+          )}
         </section>
 
         <button
@@ -539,8 +594,9 @@ function WorkContent() {
 
                 <ul className="divide-y divide-base-300">
                   {section.items.map((shift, shiftIndex) => {
-                    const earnings = shift.durationHours * shift.hourlyRate;
+                    const earnings = shiftEarnings(shift);
                     const isCompleted = shift.status === "completed";
+                    const owed = isOwed(shift);
 
                     return (
                       <li
@@ -567,12 +623,12 @@ function WorkContent() {
                           </div>
 
                           <p
-                            className={`text-right text-base font-semibold tabular-nums [overflow-wrap:anywhere] ${
-                              isCompleted ? earnedText : upcomingText
+                            className={`shrink-0 text-right text-base font-semibold tabular-nums break-words ${
+                              owed ? owedText : isCompleted ? earnedText : upcomingText
                             }`}
                           >
                             <span className="sr-only">
-                              {isCompleted ? "Earned " : "Expected "}
+                              {owed ? "Owed " : isCompleted ? "Earned " : "Expected "}
                             </span>
                             {formatMoney(earnings)}
                           </p>
@@ -584,7 +640,50 @@ function WorkContent() {
                           </p>
                         )}
 
-                        {isCompleted ? (
+                        {owed ? (
+                          <div className="space-y-2">
+                            <p
+                              className={`flex items-center gap-1.5 text-sm ${owedText}`}
+                            >
+                              <Clock3
+                                size={16}
+                                className="shrink-0"
+                                aria-hidden="true"
+                              />
+                              Done, waiting for payment
+                            </p>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openPayment(shift)}
+                                aria-label={`Mark as paid: ${shift.title}`}
+                                className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500/10 px-4 text-sm font-semibold text-amber-800 ring-1 ring-amber-500/30 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
+                              >
+                                <BadgeCheck size={17} aria-hidden="true" />
+                                Mark as paid
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => openConfirmation(shift, "reopen")}
+                                aria-label={`Reopen shift: ${shift.title}`}
+                                className={`${iconButton} hover:bg-base-200 hover:text-base-content`}
+                              >
+                                <Undo2 size={17} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => openConfirmation(shift, "delete")}
+                                aria-label={`Delete ${shift.title}`}
+                                className={`${iconButton} hover:bg-rose-500/10 hover:text-rose-500`}
+                              >
+                                <Trash2 size={17} />
+                              </button>
+                            </div>
+                          </div>
+                        ) : isCompleted ? (
                           <div className="flex items-center gap-2">
                             <p
                               className={`flex min-w-0 flex-1 items-center gap-1.5 text-sm ${earnedText}`}
@@ -620,7 +719,7 @@ function WorkContent() {
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => openConfirmation(shift, "complete")}
+                              onClick={() => openCompletion(shift)}
                               aria-label={`Complete shift: ${shift.title}`}
                               className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-content transition-colors hover:bg-primary/90"
                             >
@@ -807,45 +906,52 @@ function WorkContent() {
         </DialogContent>
       </Dialog>
 
-      {/* Complete / reopen / delete confirmation */}
+      {/* "Have you been paid?" when completing a shift */}
+      <CompleteShiftDialog
+        shift={completingShift}
+        open={completeOpen}
+        onOpenChange={setCompleteOpen}
+        saving={completeSaving}
+        onChoose={(paid) => void handleComplete(paid)}
+      />
+
+      {/* Payday for one owed shift (Balance can pay several at once) */}
+      <PayShiftsDialog
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        shifts={payingShift ? [payingShift] : []}
+        onPaid={async () => {
+          await fetchShifts();
+        }}
+      />
+
+      {/* Reopen / delete confirmation */}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={closeConfirmation}
         title={
-          confirmAction === "complete"
-            ? "Complete this shift?"
-            : confirmAction === "reopen"
-              ? "Reopen this shift?"
-              : "Delete this shift?"
+          confirmAction === "reopen" ? "Reopen this shift?" : "Delete this shift?"
         }
         description={
           !selectedShift
             ? "Are you sure you want to continue?"
-            : confirmAction === "complete"
-              ? `Complete "${selectedShift.title}"? ${formatMoney(
-                  selectedShift.durationHours * selectedShift.hourlyRate
-                )} will be added to your income.`
-              : confirmAction === "reopen"
-                ? `Reopen "${selectedShift.title}"? ${formatMoney(
-                    selectedShift.durationHours * selectedShift.hourlyRate
-                  )} will be removed from your income and the shift will be upcoming again.`
-                : selectedShift.status === "completed"
-                  ? `Delete "${selectedShift.title}"? Its ${formatMoney(
-                      selectedShift.durationHours * selectedShift.hourlyRate
-                    )} earnings will also be removed from your balance. You can't undo this.`
-                  : `Delete "${selectedShift.title}"? You can't undo this.`
-        }
-        confirmText={
-          confirmAction === "complete"
-            ? "Complete shift"
             : confirmAction === "reopen"
-              ? "Reopen shift"
-              : "Delete shift"
+              ? isOwed(selectedShift)
+                ? `Reopen "${selectedShift.title}"? It will no longer be waiting for payment and the shift will be upcoming again.`
+                : `Reopen "${selectedShift.title}"? ${formatMoney(
+                    shiftEarnings(selectedShift)
+                  )} will be removed from your income and the shift will be upcoming again.`
+              : selectedShift.status === "completed" && !isOwed(selectedShift)
+                ? `Delete "${selectedShift.title}"? Its ${formatMoney(
+                    shiftEarnings(selectedShift)
+                  )} earnings will also be removed from your balance. You can't undo this.`
+                : `Delete "${selectedShift.title}"? You can't undo this.`
         }
-        cancelText={confirmAction === "complete" ? "Not yet" : "Keep it"}
+        confirmText={confirmAction === "reopen" ? "Reopen shift" : "Delete shift"}
+        cancelText="Keep it"
         onConfirm={handleConfirmedAction}
         isLoading={actionLoading}
-        variant={confirmAction === "complete" ? "default" : "danger"}
+        variant="danger"
       />
     </div>
   );

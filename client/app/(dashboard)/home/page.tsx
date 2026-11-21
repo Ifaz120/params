@@ -79,7 +79,8 @@ type CalendarResponse = {
 type AssignmentsResponse = {
   success: boolean;
   count?: number;
-  data: Assignment[];
+  // The server sends the list under "assignments" (not "data"), like the Tasks page reads it.
+  assignments: Assignment[];
 };
 
 function getDateKey(date: Date) {
@@ -240,7 +241,7 @@ export default function Home() {
     }
 
     if (results[3].status === "fulfilled") {
-      setAssignments(results[3].value.data || []);
+      setAssignments(results[3].value.assignments || []);
     } else {
       failures.push("Tasks");
     }
